@@ -355,7 +355,7 @@ async function criarTarefas(ctx: ToolContext, input: unknown): Promise<ToolOutco
   return {
     content: JSON.stringify(result),
     isError: created.length === 0,
-    actions: created.map((t) => ({ kind: t.done ? 'feita' : 'criada', title: t.title, date: t.date })),
+    actions: created.map((t) => ({ kind: t.done ? 'feita' : 'criada', title: t.title, date: t.date, id: t.id })),
     changed: { ...NOTHING, tasks: created.length > 0 },
   };
 }
@@ -375,7 +375,7 @@ async function alterarTarefas(ctx: ToolContext, input: unknown): Promise<ToolOut
       await followStart(ctx, item.id, body);
       const { task, before } = await updateTask(ctx.db, ctx.userId, item.id, body);
       changed.push(task);
-      actions.push({ kind: kindOfChange(before, task), title: task.title, date: task.date });
+      actions.push({ kind: kindOfChange(before, task), title: task.title, date: task.date, id: task.id });
     } catch (err) {
       errors.push({ id: item.id ?? null, motivo: reason(err) });
     }
@@ -412,7 +412,7 @@ async function apagarTarefas(ctx: ToolContext, input: unknown): Promise<ToolOutc
   return {
     content: JSON.stringify(result),
     isError: deleted.length === 0,
-    actions: deleted.map((t) => ({ kind: 'apagada', title: t.title, date: t.date })),
+    actions: deleted.map((t) => ({ kind: 'apagada', title: t.title, date: t.date, id: t.id })),
     changed: { ...NOTHING, tasks: deleted.length > 0 },
   };
 }

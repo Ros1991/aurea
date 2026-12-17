@@ -279,6 +279,8 @@ export async function runTurn(aura: Aura, db: Db, user: UserRow, text: string, e
         changed.tasks ||= outcome.changed.tasks;
         changed.projects ||= outcome.changed.projects;
         changed.memories ||= outcome.changed.memories;
+        // A agenda aberta ao lado da conversa se atualiza a cada mudança, sem esperar o fim da resposta.
+        if (outcome.actions.length > 0) emit({ t: 'mudou', actions: outcome.actions, changed: outcome.changed });
         results.push({
           type: 'tool_result',
           tool_use_id: use.id,

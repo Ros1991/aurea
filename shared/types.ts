@@ -91,6 +91,14 @@ export interface ChatAction {
   title: string;
   /** Dia da tarefa (AAAA-MM-DD), quando a ação é sobre uma tarefa. */
   date?: string;
+  /** Identificador da tarefa, para a agenda conseguir destacá-la na tela. */
+  id?: string;
+}
+
+export interface ChatChanged {
+  tasks: boolean;
+  projects: boolean;
+  memories: boolean;
 }
 
 export interface ChatMessage {
@@ -124,11 +132,13 @@ export type ChatEvent =
   | { t: 'recomecar'; texto: string }
   /** A Áurea está usando uma ferramenta (ex.: "Olhando a agenda"). */
   | { t: 'acao'; rotulo: string }
+  /** Uma ferramenta acabou de mudar alguma coisa: a tela já pode mostrar, sem esperar o fim da resposta. */
+  | { t: 'mudou'; actions: ChatAction[]; changed: ChatChanged }
   | {
       t: 'fim';
       userMessage: ChatMessage;
       message: ChatMessage;
-      changed: { tasks: boolean; projects: boolean; memories: boolean };
+      changed: ChatChanged;
     }
   | { t: 'erro'; message: string };
 

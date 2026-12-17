@@ -14,9 +14,11 @@ interface Props {
   onMe: (me: MeResponse) => void;
   onProjects: (projects: Project[]) => void;
   onLogout: () => void;
+  /** A conversa foi apagada: o painel aberto precisa esvaziar também. */
+  onChatCleared: () => void;
 }
 
-export function Settings({ me, projects, onMe, onProjects, onLogout }: Props) {
+export function Settings({ me, projects, onMe, onProjects, onLogout, onChatCleared }: Props) {
   return (
     <div className="page">
       <header className="page-head">
@@ -24,7 +26,7 @@ export function Settings({ me, projects, onMe, onProjects, onLogout }: Props) {
       </header>
       <NotificationsCard me={me} onMe={onMe} />
       <InstallCard />
-      <AuraCard />
+      <AuraCard onCleared={onChatCleared} />
       <ProjectsCard projects={projects} onProjects={onProjects} />
       <AccountCard me={me} onLogout={onLogout} />
     </div>
@@ -271,7 +273,7 @@ function InstallCard() {
   );
 }
 
-function AuraCard() {
+function AuraCard({ onCleared }: { onCleared: () => void }) {
   /** null enquanto carrega. */
   const [memories, setMemories] = useState<Memory[] | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -303,6 +305,7 @@ function AuraCard() {
     setMessage(null);
     try {
       await api.chatClear();
+      onCleared();
       setMessage({ kind: 'ok', text: 'Conversa apagada. A agenda e as lembranças continuam como estavam.' });
     } catch (err) {
       setMessage({ kind: 'erro', text: messageOf(err) });

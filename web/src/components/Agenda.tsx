@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { compareTasks, isValidDate, SHIFT_LABEL, taskShift } from '../../../shared/agenda';
 import { api, messageOf } from '../api';
 import { addMonths, dayLabel, daysOfMonth, monthName, shortDate, today, ymOf } from '../dates';
@@ -7,11 +7,39 @@ import { Icon } from './Icon';
 import { ProjectChip, ProjectDot } from './ProjectChip';
 import { TaskEditor, type EditorTarget } from './TaskEditor';
 
+/** Aviso de que a Áurea mexeu na agenda pela conversa: quais tarefas e em que dias. */
+export interface AgendaSignal {
+  /** Muda a cada aviso. */
+  n: number;
+  /** Quando o aviso foi dado (Date.now()). */
+  at: number;
+  ids: string[];
+  dates: string[];
+}
+
 interface Props {
   projects: Project[];
   /** Projeto selecionado no filtro, ou null para mostrar todos. */
   filter: string | null;
   onFilter: (projectId: string | null) => void;
+  signal: AgendaSignal;
+  chatOpen: boolean;
+  onOpenChat: () => void;
+}
+
+/** Largura a partir da qual a agenda vira tabela, com as mesmas colunas da planilha. */
+const WIDE_FROM = 1100;
+
+/** Rola a agenda até o elemento, se ele não estiver na parte livre da tela. */
+function reveal(el: Element) {
+  const rect = el.getBoundingClientRect();
+  const head = document.querySelector('.agenda-head')?.getBoundingClientRect().bottom ?? 0;
+  // No celular, a conversa aberta cobre a parte de baixo da tela.
+  const sheet = window.matchMedia('(min-width: 900px)').matches ? null : document.querySelector('.chat-dock.open');
+  const bottom = sheet ? sheet.getBoundingClientRect().top : window.innerHeight;
+  if (rect.top >= head + 4 && rect.bottom <= bottom - 4) return;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - head - 52), behavior: calm ? 'auto' : 'smooth' });
 }
 
 function push(map: Map<string, Task[]>, key: string, task: Task) {
@@ -20,7 +48,7 @@ function push(map: Map<string, Task[]>, key: string, task: Task) {
   else map.set(key, [task]);
 }
 
-export function Agenda({ projects, filter, onFilter }: Props) {
+export function Agenda({ projects, filter, onFilter, signal, chatOpen, onOpenChat }: Props) {
   // Uma notificação abre o app já no dia da tarefa (?d=AAAA-MM-DD).
   const [startDate] = useState(() => {
     const d = new URLSearchParams(window.location.search).get('d');
@@ -34,6 +62,28 @@ export function Agenda({ projects, filter, onFilter }: Props) {
   const [editing, setEditing] = useState<EditorTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const scrollTo = useRef<string | null>(startDate);
+  const root = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  /** Tarefas que a conversa acabou de mexer: piscam na tela por alguns segundos. */
+  const [flash, setFlash] = useState<ReadonlySet<string>>(() => new Set());
+  // Um aviso dado um instante antes de a agenda aparecer (a pessoa pediu "ver na agenda" estando
+  // em Ajustes) ainda vale; um antigo, não.
+  const seenSignal = useRef(Date.now() - signal.at < 2000 ? signal.n - 1 : signal.n);
+  /** O que a agenda ainda precisa mostrar na tela. "fresh": a lista carregada já é a de depois da mudança. */
+  const pendingReveal = useRef<{ ids: string[]; date: string; fresh: boolean } | null>(null);
+  const [revealTick, setRevealTick] = useState(0);
+
+  // A agenda escolhe o formato pela largura que sobra para ela, não pela largura da janela:
+  // com a conversa aberta ao lado, a tabela só aparece se ainda couber.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const update = () => setWide(el.clientWidth >= WIDE_FROM);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const days = useMemo(() => daysOfMonth(ym), [ym]);
   const from = days[0];
@@ -77,6 +127,45 @@ export function Agenda({ projects, filter, onFilter }: Props) {
     scrollTo.current = null;
     target?.scrollIntoView({ block: 'start' });
   }, [status, tasks]);
+
+  // A conversa mudou alguma coisa: recarrega sem piscar a tela e vai até o que mudou.
+  useEffect(() => {
+    if (signal.n === seenSignal.current) return;
+    seenSignal.current = signal.n;
+    const inMonth = signal.dates.find((d) => d >= from && d <= to);
+    const target = inMonth ?? signal.dates[0] ?? null;
+    if (signal.ids.length > 0) setFlash(new Set(signal.ids));
+    if (target && !inMonth) {
+      // Nada do que mudou está neste mês: a agenda vai para o mês da mudança.
+      pendingReveal.current = { ids: signal.ids, date: target, fresh: true };
+      setYm(ymOf(target));
+      return;
+    }
+    if (target) pendingReveal.current = { ids: signal.ids, date: target, fresh: false };
+    void load(true).then(() => {
+      if (pendingReveal.current) pendingReveal.current.fresh = true;
+      setRevealTick((n) => n + 1);
+    });
+  }, [signal, from, to, load]);
+
+  useEffect(() => {
+    const wanted = pendingReveal.current;
+    if (status !== 'pronto' || !wanted) return;
+    const ids = new Set(wanted.ids);
+    const row = [...document.querySelectorAll<HTMLElement>('[data-task]')].find((el) => ids.has(el.dataset.task ?? ''));
+    // Sem a tarefa na tela e com a lista ainda de antes da mudança: espera a lista nova.
+    if (!row && !wanted.fresh) return;
+    pendingReveal.current = null;
+    // Tarefa apagada, ou escondida por um filtro: mostra pelo menos o dia.
+    const el = row ?? document.getElementById(`dia-${wanted.date}`);
+    if (el) reveal(el);
+  }, [status, tasks, revealTick]);
+
+  useEffect(() => {
+    if (flash.size === 0) return;
+    const timer = setTimeout(() => setFlash(new Set()), 4200);
+    return () => clearTimeout(timer);
+  }, [flash]);
 
   useEffect(() => {
     if (!notice) return;
@@ -154,7 +243,7 @@ export function Agenda({ projects, filter, onFilter }: Props) {
   const activeProjects = projects.filter((p) => !p.archived);
 
   return (
-    <div className="agenda">
+    <div className={wide ? 'agenda wide' : 'agenda'} ref={root}>
       <header className="agenda-head">
         <div className="month-nav">
           <button type="button" className="icon-btn" aria-label="Mês anterior" onClick={() => changeMonth(-1)}>
@@ -185,6 +274,11 @@ export function Agenda({ projects, filter, onFilter }: Props) {
             <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
             Ocultar feitas
           </label>
+          {!chatOpen && (
+            <button type="button" className="btn only-desktop" onClick={onOpenChat}>
+              <Icon name="conversa" size={18} /> Conversar
+            </button>
+          )}
           <button type="button" className="btn primary only-desktop" onClick={() => setEditing({ date: newTaskDate })}>
             <Icon name="mais" size={18} /> Nova tarefa
           </button>
@@ -271,7 +365,13 @@ export function Agenda({ projects, filter, onFilter }: Props) {
                 </div>
 
                 {periods.map((period) => (
-                  <button type="button" key={period.id} className="period" onClick={() => setEditing({ task: period })}>
+                  <button
+                    type="button"
+                    key={period.id}
+                    className={flash.has(period.id) ? 'period flash' : 'period'}
+                    data-task={period.id}
+                    onClick={() => setEditing({ task: period })}
+                  >
                     <span className="period-title">{period.title}</span>
                     <span className="period-range">
                       {shortDate(period.date)} a {shortDate(period.endDate ?? period.date)}
@@ -286,6 +386,7 @@ export function Agenda({ projects, filter, onFilter }: Props) {
                         key={task.id}
                         task={task}
                         project={task.projectId ? projectById.get(task.projectId) : undefined}
+                        flash={flash.has(task.id)}
                         onToggle={() => void toggle(task)}
                         onEdit={() => setEditing({ task })}
                       />
@@ -330,15 +431,17 @@ export function Agenda({ projects, filter, onFilter }: Props) {
 interface RowProps {
   task: Task;
   project: Project | undefined;
+  /** A conversa acabou de mexer nesta tarefa. */
+  flash: boolean;
   onToggle: () => void;
   onEdit: () => void;
 }
 
-function TaskRow({ task, project, onToggle, onEdit }: RowProps) {
+function TaskRow({ task, project, flash, onToggle, onEdit }: RowProps) {
   const shift = taskShift(task);
   const time = task.startTime ? `${task.startTime}${task.endTime ? `–${task.endTime}` : ''}` : null;
   return (
-    <div className={`row${task.done ? ' done' : ''}`}>
+    <div className={`row${task.done ? ' done' : ''}${flash ? ' flash' : ''}`} data-task={task.id}>
       <button
         type="button"
         className="check"

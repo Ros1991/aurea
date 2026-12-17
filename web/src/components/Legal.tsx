@@ -84,6 +84,13 @@ export function Legal({ kind }: { kind: 'privacidade' | 'termos' }) {
               enviado.
             </li>
             <li>
+              <strong>Voz (só se você usar):</strong> o microfone da conversa transforma a sua fala em texto com o
+              reconhecimento de voz do próprio aparelho ou navegador (da Apple no iPhone, do Google no Chrome), que
+              pode processar o áudio nos servidores dessas empresas. O Áurea não grava nem guarda o áudio: recebe só
+              o texto que você decide enviar. A leitura das respostas em voz alta usa a voz do aparelho ou do
+              navegador, e algumas dessas vozes recebem o texto da resposta pela internet para gerar o som.
+            </li>
+            <li>
               <strong>Apple, Google, Mozilla ou Microsoft:</strong> entregam as notificações ao seu aparelho,
               conforme o navegador que você usa. O texto do aviso trafega criptografado.
             </li>

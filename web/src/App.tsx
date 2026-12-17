@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { GROUP_LABEL, GROUP_ORDER } from '../../shared/agenda';
 import { api, ApiError, messageOf } from './api';
-import { Agenda } from './components/Agenda';
+import { Agenda, type AgendaSignal } from './components/Agenda';
 import { Chat } from './components/Chat';
 import { Icon } from './components/Icon';
 import { InstallGuide } from './components/InstallGuide';
@@ -11,9 +11,15 @@ import { Login } from './components/Login';
 import { ProjectDot } from './components/ProjectChip';
 import { Settings } from './components/Settings';
 import { isStandalone, syncPush } from './push';
-import type { MeResponse, Project } from './types';
+import type { ChatAction, ChatChanged, MeResponse, Project } from './types';
 
-type View = 'agenda' | 'conversa' | 'ajustes';
+type View = 'agenda' | 'ajustes';
+
+const CHAT_HASH = '#/conversa';
+const CHAT_KEY = 'aurea:conversa';
+
+/** Tela de computador: a barra lateral aparece e a conversa fica ao lado da agenda. */
+const isDesktop = () => window.matchMedia('(min-width: 900px)').matches;
 
 type Session =
   | { status: 'carregando' }
@@ -21,10 +27,19 @@ type Session =
   | { status: 'erro'; message: string }
   | { status: 'dentro'; me: MeResponse };
 
-const viewFromHash = (): View => {
-  const hash = window.location.hash;
-  return hash === '#/ajustes' ? 'ajustes' : hash === '#/conversa' ? 'conversa' : 'agenda';
-};
+const viewFromHash = (): View => (window.location.hash === '#/ajustes' ? 'ajustes' : 'agenda');
+
+function chatStartsOpen(): boolean {
+  if (window.location.hash === CHAT_HASH) return true;
+  // No celular a conversa cobre parte da agenda, então começa fechada.
+  // No computador com espaço, ela fica do jeito que a pessoa deixou (aberta, na primeira vez).
+  if (!window.matchMedia('(min-width: 1100px)').matches) return false;
+  try {
+    return localStorage.getItem(CHAT_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 export default function App() {
   // Páginas públicas, com endereço próprio para informar no cadastro do Google.
@@ -44,6 +59,61 @@ function Main() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [view, setView] = useState<View>(viewFromHash);
   const [filter, setFilter] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(chatStartsOpen);
+  /** A conversa só é montada quando aberta pela primeira vez; depois fica montada, mesmo fechada. */
+  const [chatMounted, setChatMounted] = useState(chatOpen);
+  const [chatFull, setChatFull] = useState(false);
+  /** Muda quando a conversa é apagada em Ajustes, para o painel começar do zero. */
+  const [chatEpoch, setChatEpoch] = useState(0);
+  const [signal, setSignal] = useState<AgendaSignal>({ n: 0, at: 0, ids: [], dates: [] });
+
+  const toggleChat = useCallback((open: boolean) => {
+    setChatOpen(open);
+    if (open) setChatMounted(true);
+    else setChatFull(false);
+    try {
+      localStorage.setItem(CHAT_KEY, open ? '1' : '0');
+    } catch {
+      // Sem armazenamento: a escolha vale só para esta visita.
+    }
+  }, []);
+
+  const reloadProjects = useCallback(() => {
+    api
+      .projects()
+      .then((list) => setProjects(list.projects))
+      .catch(() => undefined);
+  }, []);
+
+  /** Avisa a agenda do que a conversa mudou: ela recarrega, vai até lá e destaca as tarefas. */
+  const tellAgenda = useCallback((actions: ChatAction[]) => {
+    const onTasks = actions.filter((a) => a.date);
+    setSignal((s) => ({
+      n: s.n + 1,
+      at: Date.now(),
+      // Tarefa apagada não tem linha para destacar.
+      ids: onTasks.filter((a) => a.kind !== 'apagada' && a.id).map((a) => a.id as string),
+      dates: [...new Set(onTasks.map((a) => a.date as string))].sort(),
+    }));
+  }, []);
+
+  const onChatChanged = useCallback(
+    (changed: ChatChanged, actions: ChatAction[]) => {
+      if (changed.projects) reloadProjects();
+      if (changed.tasks) tellAgenda(actions);
+    },
+    [reloadProjects, tellAgenda],
+  );
+
+  const showOnAgenda = useCallback(
+    (actions: ChatAction[]) => {
+      if (window.location.hash === '#/ajustes') window.location.hash = '#/agenda';
+      // No celular em tela cheia a agenda está escondida atrás da conversa.
+      setChatFull(false);
+      tellAgenda(actions);
+    },
+    [tellAgenda],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -73,11 +143,13 @@ function Main() {
   useEffect(() => {
     const onHash = () => {
       setView(viewFromHash());
-      window.scrollTo({ top: 0 });
+      // Um link para a conversa abre o painel por cima da agenda, sem tirar a pessoa de onde está.
+      if (window.location.hash === CHAT_HASH) toggleChat(true);
+      else window.scrollTo({ top: 0 });
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  }, [toggleChat]);
 
   if (session.status === 'carregando') {
     return (
@@ -118,9 +190,23 @@ function Main() {
   const activeProjects = projects.filter((p) => !p.archived);
   // Um filtro que aponta para um projeto apagado ou arquivado deixa de valer.
   const activeFilter = filter && activeProjects.some((p) => p.id === filter) ? filter : null;
+  /** No celular, trocar de seção fecha a conversa, que estaria por cima. */
+  const leaveChatOnPhone = () => {
+    if (!isDesktop()) toggleChat(false);
+  };
+  const chatLink = {
+    href: CHAT_HASH,
+    role: 'button',
+    'aria-pressed': chatOpen,
+    className: chatOpen ? 'active' : '',
+    onClick: (e: MouseEvent) => {
+      e.preventDefault();
+      toggleChat(!chatOpen);
+    },
+  };
 
   return (
-    <div className="shell">
+    <div className={`shell${chatOpen ? ' chat-open' : ''}${chatOpen && chatFull ? ' chat-full' : ''}`}>
       <aside className="sidebar">
         <a className="brand" href="#/agenda">
           <img src="/icons/icon.svg" alt="" width="40" height="40" />
@@ -134,7 +220,7 @@ function Main() {
           <a href="#/agenda" className={view === 'agenda' ? 'active' : ''} aria-current={view === 'agenda' ? 'page' : undefined}>
             <Icon name="agenda" /> Agenda
           </a>
-          <a href="#/conversa" className={view === 'conversa' ? 'active' : ''} aria-current={view === 'conversa' ? 'page' : undefined}>
+          <a {...chatLink}>
             <Icon name="conversa" /> Conversa
           </a>
           <a href="#/ajustes" className={view === 'ajustes' ? 'active' : ''} aria-current={view === 'ajustes' ? 'page' : undefined}>
@@ -192,18 +278,15 @@ function Main() {
         </div>
       </aside>
 
-      <main className={view === 'conversa' ? 'main main-chat' : 'main'}>
+      <main className="main">
         {view === 'agenda' ? (
-          <Agenda projects={projects} filter={activeFilter} onFilter={setFilter} />
-        ) : view === 'conversa' ? (
-          <Chat
-            me={me}
-            onProjectsChanged={() => {
-              api
-                .projects()
-                .then((list) => setProjects(list.projects))
-                .catch(() => undefined);
-            }}
+          <Agenda
+            projects={projects}
+            filter={activeFilter}
+            onFilter={setFilter}
+            signal={signal}
+            chatOpen={chatOpen}
+            onOpenChat={() => toggleChat(true)}
           />
         ) : (
           <Settings
@@ -212,22 +295,48 @@ function Main() {
             onMe={(next) => setSession({ status: 'dentro', me: next })}
             onProjects={setProjects}
             onLogout={() => void logout()}
+            onChatCleared={() => setChatEpoch((n) => n + 1)}
           />
         )}
       </main>
 
+      {chatMounted && (
+        <aside className={`chat-dock${chatOpen ? ' open' : ''}${chatFull ? ' full' : ''}`} hidden={!chatOpen} aria-label="Conversa com a Áurea">
+          <Chat
+            key={chatEpoch}
+            me={me}
+            visible={chatOpen}
+            full={chatFull}
+            onToggleFull={() => setChatFull((f) => !f)}
+            onClose={() => toggleChat(false)}
+            onChanged={onChatChanged}
+            onShow={showOnAgenda}
+          />
+        </aside>
+      )}
+
       <InstallPrompt withTabbar />
 
       <nav className="tabbar" aria-label="Seções">
-        <a href="#/agenda" className={view === 'agenda' ? 'active' : ''} aria-current={view === 'agenda' ? 'page' : undefined}>
+        <a
+          href="#/agenda"
+          className={view === 'agenda' ? 'active' : ''}
+          aria-current={view === 'agenda' ? 'page' : undefined}
+          onClick={leaveChatOnPhone}
+        >
           <Icon name="agenda" size={24} />
           Agenda
         </a>
-        <a href="#/conversa" className={view === 'conversa' ? 'active' : ''} aria-current={view === 'conversa' ? 'page' : undefined}>
+        <a {...chatLink}>
           <Icon name="conversa" size={24} />
           Conversa
         </a>
-        <a href="#/ajustes" className={view === 'ajustes' ? 'active' : ''} aria-current={view === 'ajustes' ? 'page' : undefined}>
+        <a
+          href="#/ajustes"
+          className={view === 'ajustes' ? 'active' : ''}
+          aria-current={view === 'ajustes' ? 'page' : undefined}
+          onClick={leaveChatOnPhone}
+        >
           <Icon name="ajustes" size={24} />
           Ajustes
         </a>

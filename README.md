@@ -11,7 +11,7 @@ Cada pessoa entra com a própria conta Google e só enxerga a própria agenda.
 - Projetos (as etiquetas) em três grupos: trabalho, vida pessoal e tempo sem tarefa. Cada projeto tem cor e um sino que liga ou desliga o aviso.
 - Lembrete no horário de cada tarefa (ou 5, 10, 15, 30, 60 minutos antes) e um bom-dia com o resumo do dia.
 - Conversa com a **Áurea**, a assistente: a pessoa conta o dia em linguagem natural e a Áurea marca o que foi feito, cria, move e apaga tarefas, cria projetos e guarda as regras e rotinas que ouviu.
-- Telas para computador (barra lateral e colunas) e para celular (lista e barra inferior).
+- Telas para computador (barra lateral e colunas) e para celular (lista e barra inferior). A agenda vira tabela, com as colunas da planilha, quando sobra largura para ela.
 - Sugestão de instalar ao abrir o site: no Android e no computador, um botão que instala na hora; no iPhone, um link para o passo a passo ilustrado em `/instalar`.
 - Páginas `/privacidade` e `/termos`, que o Google pede na tela de consentimento.
 
@@ -71,7 +71,9 @@ As chaves das notificações (VAPID) são criadas sozinhas na primeira vez que o
 
 ## Conversa com a Áurea
 
-A aba **Conversa** é um bate-papo. A cada mensagem, o servidor manda para a API da Anthropic o jeito de falar da Áurea, a data e a hora, o primeiro nome da pessoa, os projetos, as lembranças guardadas, a agenda de hoje e de amanhã e as últimas mensagens da conversa. O modelo responde e, quando precisa, pede ao servidor para olhar ou mudar a agenda. Quem executa cada mudança é o próprio servidor, sempre na conta de quem está conversando e com as mesmas regras da tela. O e-mail da pessoa não é enviado.
+A **Conversa** é um painel que abre junto da agenda: ao lado dela no computador e, no celular, numa folha que sobe por cima e deixa o começo da agenda à vista (com um botão para tela cheia). Enquanto a Áurea responde, cada mudança já aparece na agenda, que rola até a tarefa mexida e a destaca por alguns segundos. A cada mensagem, o servidor manda para a API da Anthropic o jeito de falar da Áurea, a data e a hora, o primeiro nome da pessoa, os projetos, as lembranças guardadas, a agenda de hoje e de amanhã e as últimas mensagens da conversa. O modelo responde e, quando precisa, pede ao servidor para olhar ou mudar a agenda. Quem executa cada mudança é o próprio servidor, sempre na conta de quem está conversando e com as mesmas regras da tela. O e-mail da pessoa não é enviado.
+
+**Voz.** A caixa de mensagem tem um microfone: a pessoa fala, o texto aparece na caixa e ela confere antes de enviar. No cabeçalho da conversa, o botão de alto-falante faz a Áurea ler as respostas em voz alta enquanto elas chegam, e cada resposta tem um botão para ser ouvida de novo. Tudo usa a Web Speech API do navegador (`web/src/voice.ts`): não há serviço de voz nem chave a mais, e nenhum áudio passa pelo servidor. A API da Anthropic não recebe áudio, só o texto. O microfone só aparece onde o navegador tem reconhecimento de fala; no app instalado no iPhone isso depende da versão do iOS, e, quando o aparelho não devolve nada, a tela sugere o ditado do teclado.
 
 - **Lembranças**: quando a pessoa conta uma regra ou rotina ("depois da academia sempre tomo café por 15 minutos"), a Áurea guarda e passa a seguir. A lista aparece em **Ajustes → Conversa**, onde dá para apagar cada uma e também a conversa inteira.
 - **Para a conversa ligar**: basta a `ANTHROPIC_API_KEY`. Cada mensagem custa: com `ALLOWED_EMAILS` vazia, qualquer conta Google que entrar no site consegue conversar (até o limite diário), então o servidor avisa no log ao subir. Preencher a lista fecha a porta.
