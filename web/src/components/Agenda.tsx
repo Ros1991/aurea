@@ -171,7 +171,17 @@ export function Agenda({ projects, filter, onFilter }: Props) {
           </button>
         </div>
         <div className="head-actions">
-          <label className="toggle-inline">
+          <button
+            type="button"
+            className={`icon-btn only-mobile${hideDone ? ' on' : ''}`}
+            aria-pressed={hideDone}
+            aria-label="Ocultar tarefas feitas"
+            title={hideDone ? 'Mostrar as tarefas feitas' : 'Ocultar as tarefas feitas'}
+            onClick={() => setHideDone(!hideDone)}
+          >
+            <Icon name={hideDone ? 'olhoFechado' : 'olho'} />
+          </button>
+          <label className="toggle-inline only-desktop">
             <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
             Ocultar feitas
           </label>

@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 
-type Status = 400 | 401 | 403 | 404 | 409 | 500;
+type Status = 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503;
 
 /** Erro com resposta pronta para o site. A mensagem é mostrada para a pessoa, então é em português claro. */
 export class HttpError extends Error {

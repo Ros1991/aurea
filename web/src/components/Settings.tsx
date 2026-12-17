@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { GROUP_LABEL, GROUP_ORDER, isValidTime, LEAD_OPTIONS } from '../../../shared/agenda';
 import { api, messageOf } from '../api';
+import { useInstall } from '../install';
 import { disablePush, enablePush, isSubscribed, pushSupport } from '../push';
-import type { MeResponse, Project } from '../types';
+import type { Memory, MeResponse, Project } from '../types';
 import { Icon } from './Icon';
 import { ProjectDot } from './ProjectChip';
 import { ProjectEditor } from './ProjectEditor';
@@ -22,6 +23,8 @@ export function Settings({ me, projects, onMe, onProjects, onLogout }: Props) {
         <h1>Ajustes</h1>
       </header>
       <NotificationsCard me={me} onMe={onMe} />
+      <InstallCard />
+      <AuraCard />
       <ProjectsCard projects={projects} onProjects={onProjects} />
       <AccountCard me={me} onLogout={onLogout} />
     </div>
@@ -237,6 +240,137 @@ function NotificationsCard({ me, onMe }: { me: MeResponse; onMe: (me: MeResponse
   );
 }
 
+function InstallCard() {
+  const { mode, install } = useInstall();
+  return (
+    <section className="card" aria-labelledby="titulo-aplicativo">
+      <h2 id="titulo-aplicativo">Aplicativo</h2>
+      <div className="setting">
+        <div>
+          <strong>{mode === 'instalado' ? 'Instalada neste aparelho' : 'Instalar a Áurea'}</strong>
+          <p>
+            {mode === 'instalado'
+              ? 'Você está usando a Áurea como aplicativo.'
+              : mode === 'iphone'
+                ? 'No iPhone, é preciso adicionar a Áurea à Tela de Início para receber notificações.'
+                : 'Com ícone próprio, em tela cheia e com as notificações no nome da Áurea.'}
+          </p>
+        </div>
+        <div className="setting-actions">
+          {mode === 'botao' && (
+            <button type="button" className="btn primary" onClick={() => void install()}>
+              <Icon name="instalar" size={18} /> Instalar
+            </button>
+          )}
+          <a className="btn" href="/instalar">
+            {mode === 'instalado' ? 'Instalar em outro aparelho' : 'Ver o passo a passo'}
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function AuraCard() {
+  /** null enquanto carrega. */
+  const [memories, setMemories] = useState<Memory[] | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
+
+  useEffect(() => {
+    api
+      .memories()
+      .then((result) => setMemories(result.memories))
+      .catch((err) => {
+        setMemories([]);
+        setMessage({ kind: 'erro', text: messageOf(err) });
+      });
+  }, []);
+
+  const forget = async (memory: Memory) => {
+    setMessage(null);
+    try {
+      await api.deleteMemory(memory.id);
+      setMemories((list) => (list ?? []).filter((m) => m.id !== memory.id));
+    } catch (err) {
+      setMessage({ kind: 'erro', text: messageOf(err) });
+    }
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api.chatClear();
+      setMessage({ kind: 'ok', text: 'Conversa apagada. A agenda e as lembranças continuam como estavam.' });
+    } catch (err) {
+      setMessage({ kind: 'erro', text: messageOf(err) });
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <section className="card" aria-labelledby="titulo-aura">
+      <h2 id="titulo-aura">Conversa</h2>
+      <p className="card-text">
+        O que a Áurea guardou das conversas para seguir sempre: suas rotinas, regras e preferências. Para ensinar
+        algo novo, é só contar para ela na conversa.
+      </p>
+
+      {memories === null && <p className="card-text">Carregando…</p>}
+      {memories?.length === 0 && (
+        <p className="card-text">
+          Nada guardado ainda. Experimente dizer: “depois da academia sempre tomo café por 15 minutos”.
+        </p>
+      )}
+      {memories && memories.length > 0 && (
+        <ul className="memory-list">
+          {memories.map((m) => (
+            <li key={m.id}>
+              <span>{m.content}</span>
+              <button type="button" className="icon-btn" aria-label={`Esquecer: ${m.content}`} title="Esquecer" onClick={() => void forget(m)}>
+                <Icon name="fechar" size={18} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="setting">
+        <div>
+          <strong>Apagar a conversa</strong>
+          <p>Remove as mensagens trocadas com a Áurea. A agenda e as lembranças ficam.</p>
+        </div>
+        <div className="setting-actions">
+          {confirming ? (
+            <>
+              <button type="button" className="btn danger" disabled={busy} onClick={() => void clear()}>
+                Apagar mesmo
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(false)}>
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn" onClick={() => setConfirming(true)}>
+              Apagar
+            </button>
+          )}
+        </div>
+      </div>
+
+      {message && (
+        <p className={`alert ${message.kind}`} role="status">
+          {message.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function ProjectsCard({ projects, onProjects }: { projects: Project[]; onProjects: (projects: Project[]) => void }) {
   /** Projeto aberto no editor; 'novo' para criar. */
   const [editing, setEditing] = useState<Project | 'novo' | null>(null);
@@ -355,7 +489,8 @@ function AccountCard({ me, onLogout }: { me: MeResponse; onLogout: () => void })
         a Áurea.
       </p>
       <p className="card-text">
-        <a href="/privacidade">Política de privacidade</a> · <a href="/termos">Termos de uso</a>
+        <a href="/privacidade">Política de privacidade</a> · <a href="/termos">Termos de uso</a> ·{' '}
+        <a href="/instalar">Como instalar</a>
       </p>
     </section>
   );

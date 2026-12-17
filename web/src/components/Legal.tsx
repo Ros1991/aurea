@@ -47,6 +47,11 @@ export function Legal({ kind }: { kind: 'privacidade' | 'termos' }) {
               <strong>Sua agenda:</strong> as tarefas, os projetos e as observações que você cadastra.
             </li>
             <li>
+              <strong>Conversa com a Áurea:</strong> as mensagens que você troca com a assistente e o que ela
+              anota para lembrar depois (suas rotinas e preferências). Você pode apagar a conversa e cada
+              lembrança em Ajustes.
+            </li>
+            <li>
               <strong>Notificações:</strong> o identificador que o seu navegador gera para este aparelho receber
               avisos, e o fuso horário do aparelho, para os avisos saírem na hora certa.
             </li>
@@ -58,8 +63,8 @@ export function Legal({ kind }: { kind: 'privacidade' | 'termos' }) {
 
           <h2>Para que os dados são usados</h2>
           <p>
-            Só para a agenda funcionar: mostrar as suas tarefas, separar a sua conta das outras e enviar os
-            lembretes. Os dados não são vendidos, não são usados para publicidade e não são compartilhados com
+            Só para a agenda funcionar: mostrar as suas tarefas, separar a sua conta das outras, enviar os
+            lembretes e permitir que a Áurea responda e atualize a agenda quando você pede. Os dados não são vendidos, não são usados para publicidade e não são compartilhados com
             terceiros além dos serviços abaixo.
           </p>
 
@@ -70,6 +75,13 @@ export function Legal({ kind }: { kind: 'privacidade' | 'termos' }) {
             </li>
             <li>
               <strong>Railway:</strong> hospeda o site e o banco de dados.
+            </li>
+            <li>
+              <strong>Anthropic:</strong> fornece a inteligência artificial (Claude) por trás da Áurea. Quando você
+              conversa com ela, a sua mensagem, as mensagens recentes da conversa, o seu primeiro nome, as
+              lembranças guardadas e as tarefas e os projetos necessários para responder são enviados à Anthropic
+              para gerar a resposta. O seu e-mail não é enviado. Se você não usar a conversa, nada disso é
+              enviado.
             </li>
             <li>
               <strong>Apple, Google, Mozilla ou Microsoft:</strong> entregam as notificações ao seu aparelho,

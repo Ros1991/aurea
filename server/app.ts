@@ -5,6 +5,7 @@ import { authRoutes, requireUser, type AppEnv } from './auth';
 import { config } from './config';
 import type { Db } from './db';
 import { HttpError } from './http';
+import { chatRoutes } from './routes/chat';
 import { meRoutes } from './routes/me';
 import { projectsRoutes } from './routes/projects';
 import { pushRoutes } from './routes/push';
@@ -54,6 +55,7 @@ export function createApp(db: Db) {
   priv.route('/tasks', tasksRoutes(db));
   priv.route('/projects', projectsRoutes(db));
   priv.route('/push', pushRoutes(db));
+  priv.route('/chat', chatRoutes(db));
   app.route('/api', priv);
 
   app.all('/api/*', (c) => c.json({ error: 'nao_encontrado', message: 'Rota não encontrada.' }, 404));

@@ -72,7 +72,8 @@ export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
         )}
 
         <p className="login-links">
-          <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a>
+          <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a> ·{' '}
+          <a href="/instalar">Como instalar</a>
         </p>
       </div>
     </div>

@@ -16,6 +16,8 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       tag: data.tag,
       icon: '/icons/icon-192.png',
+      // No Android, o selo é o ícone pequeno da barra de status; sem ele aparece o do navegador.
+      badge: '/icons/badge-96.png',
       data: { url: data.url || '/' },
     }),
   );

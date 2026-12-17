@@ -2,15 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { GROUP_LABEL, GROUP_ORDER } from '../../shared/agenda';
 import { api, ApiError, messageOf } from './api';
 import { Agenda } from './components/Agenda';
+import { Chat } from './components/Chat';
 import { Icon } from './components/Icon';
+import { InstallGuide } from './components/InstallGuide';
+import { InstallPrompt } from './components/InstallPrompt';
 import { Legal } from './components/Legal';
 import { Login } from './components/Login';
 import { ProjectDot } from './components/ProjectChip';
 import { Settings } from './components/Settings';
-import { syncPush } from './push';
+import { isStandalone, syncPush } from './push';
 import type { MeResponse, Project } from './types';
 
-type View = 'agenda' | 'ajustes';
+type View = 'agenda' | 'conversa' | 'ajustes';
 
 type Session =
   | { status: 'carregando' }
@@ -18,13 +21,21 @@ type Session =
   | { status: 'erro'; message: string }
   | { status: 'dentro'; me: MeResponse };
 
-const viewFromHash = (): View => (window.location.hash === '#/ajustes' ? 'ajustes' : 'agenda');
+const viewFromHash = (): View => {
+  const hash = window.location.hash;
+  return hash === '#/ajustes' ? 'ajustes' : hash === '#/conversa' ? 'conversa' : 'agenda';
+};
 
 export default function App() {
   // Páginas públicas, com endereço próprio para informar no cadastro do Google.
   const path = window.location.pathname.replace(/\/+$/, '');
   if (path === '/privacidade') return <Legal kind="privacidade" />;
   if (path === '/termos') return <Legal kind="termos" />;
+  if (path === '/instalar') {
+    // Quem instalou a partir desta página pode cair nela ao abrir o app: aí o lugar certo é a agenda.
+    if (isStandalone()) window.location.replace('/');
+    else return <InstallGuide />;
+  }
   return <Main />;
 }
 
@@ -89,7 +100,14 @@ function Main() {
     );
   }
 
-  if (session.status === 'fora') return <Login onLoggedIn={() => void load()} />;
+  if (session.status === 'fora') {
+    return (
+      <>
+        <Login onLoggedIn={() => void load()} />
+        <InstallPrompt withTabbar={false} />
+      </>
+    );
+  }
 
   const { me } = session;
   const logout = async () => {
@@ -115,6 +133,9 @@ function Main() {
         <nav className="side-nav" aria-label="Seções">
           <a href="#/agenda" className={view === 'agenda' ? 'active' : ''} aria-current={view === 'agenda' ? 'page' : undefined}>
             <Icon name="agenda" /> Agenda
+          </a>
+          <a href="#/conversa" className={view === 'conversa' ? 'active' : ''} aria-current={view === 'conversa' ? 'page' : undefined}>
+            <Icon name="conversa" /> Conversa
           </a>
           <a href="#/ajustes" className={view === 'ajustes' ? 'active' : ''} aria-current={view === 'ajustes' ? 'page' : undefined}>
             <Icon name="ajustes" /> Ajustes
@@ -171,9 +192,19 @@ function Main() {
         </div>
       </aside>
 
-      <main className="main">
+      <main className={view === 'conversa' ? 'main main-chat' : 'main'}>
         {view === 'agenda' ? (
           <Agenda projects={projects} filter={activeFilter} onFilter={setFilter} />
+        ) : view === 'conversa' ? (
+          <Chat
+            me={me}
+            onProjectsChanged={() => {
+              api
+                .projects()
+                .then((list) => setProjects(list.projects))
+                .catch(() => undefined);
+            }}
+          />
         ) : (
           <Settings
             me={me}
@@ -185,10 +216,16 @@ function Main() {
         )}
       </main>
 
+      <InstallPrompt withTabbar />
+
       <nav className="tabbar" aria-label="Seções">
         <a href="#/agenda" className={view === 'agenda' ? 'active' : ''} aria-current={view === 'agenda' ? 'page' : undefined}>
           <Icon name="agenda" size={24} />
           Agenda
+        </a>
+        <a href="#/conversa" className={view === 'conversa' ? 'active' : ''} aria-current={view === 'conversa' ? 'page' : undefined}>
+          <Icon name="conversa" size={24} />
+          Conversa
         </a>
         <a href="#/ajustes" className={view === 'ajustes' ? 'active' : ''} aria-current={view === 'ajustes' ? 'page' : undefined}>
           <Icon name="ajustes" size={24} />

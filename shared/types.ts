@@ -74,6 +74,64 @@ export interface ProjectInput {
   archived?: boolean;
 }
 
+/** O que a Áurea mexeu durante uma resposta; aparece como um resumo embaixo da mensagem dela. */
+export type ChatActionKind =
+  | 'criada'
+  | 'alterada'
+  | 'feita'
+  | 'reaberta'
+  | 'movida'
+  | 'apagada'
+  | 'projeto'
+  | 'lembranca'
+  | 'esquecida';
+
+export interface ChatAction {
+  kind: ChatActionKind;
+  title: string;
+  /** Dia da tarefa (AAAA-MM-DD), quando a ação é sobre uma tarefa. */
+  date?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  actions: ChatAction[];
+  createdAt: string;
+}
+
+/** Por que a conversa está desligada: falta a chave da IA ou falta a lista de quem pode entrar. */
+export type ChatOffReason = 'sem_chave';
+
+export interface ChatState {
+  enabled: boolean;
+  reason: ChatOffReason | null;
+  messages: ChatMessage[];
+}
+
+/** Algo que a Áurea guardou sobre a pessoa para usar nas próximas conversas. */
+export interface Memory {
+  id: string;
+  content: string;
+  createdAt: string;
+}
+
+/** Eventos que o servidor manda enquanto a Áurea responde. */
+export type ChatEvent =
+  | { t: 'texto'; d: string }
+  /** A resposta parcial foi descartada: o texto na tela volta a ser este. */
+  | { t: 'recomecar'; texto: string }
+  /** A Áurea está usando uma ferramenta (ex.: "Olhando a agenda"). */
+  | { t: 'acao'; rotulo: string }
+  | {
+      t: 'fim';
+      userMessage: ChatMessage;
+      message: ChatMessage;
+      changed: { tasks: boolean; projects: boolean; memories: boolean };
+    }
+  | { t: 'erro'; message: string };
+
 export interface PushTestResult {
   scheduled?: boolean;
   devices: number;

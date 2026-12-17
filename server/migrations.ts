@@ -81,6 +81,40 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   )
   `,
+  `
+  CREATE TABLE chat_messages (
+    seq           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id            TEXT NOT NULL UNIQUE,
+    user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role          TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    content       TEXT NOT NULL,
+    actions       TEXT NOT NULL DEFAULT '[]',
+    model         TEXT,
+    input_tokens  INTEGER,
+    output_tokens INTEGER,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX chat_messages_user ON chat_messages (user_id, seq);
+
+  CREATE TABLE memories (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    content    TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX memories_user ON memories (user_id, created_at)
+  `,
+
+  // 3: contagem de mensagens para o limite diário. Fica fora de chat_messages de propósito:
+  // apagar a conversa (ou uma resposta que falhou) não devolve o que já foi gasto com o modelo.
+  `
+  CREATE TABLE chat_usage (
+    seq        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX chat_usage_user ON chat_usage (user_id, created_at)
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {
