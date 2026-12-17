@@ -1,6 +1,6 @@
 // Gera as ilustrações do passo a passo "como instalar a Áurea no iPhone".
 //   node design/instalar/gerar.mjs
-// Cada passo é um SVG solto (360 x 280), no mesmo estilo do ícone e da Aura.
+// Cada passo é um SVG solto (360 x 280), no mesmo estilo do ícone e da Áurea.
 // Os nomes dos botões seguem o Manual de Uso do iPhone em português (iOS 26 e 27).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -214,7 +214,7 @@ function passo5() {
     grade +
     doca;
 
-  // A Aura comemorando, como um adesivo no canto.
+  // A Áurea comemorando, como um adesivo no canto.
   const aura = readFileSync(join(AQUI, '..', 'aura', 'aura-comemorando.svg'), 'utf8')
     .replace(/^[\s\S]*?<svg[^>]*>/, '')
     .replace(/<\/svg>\s*$/, '')

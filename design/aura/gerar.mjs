@@ -1,4 +1,4 @@
-// Gera os SVGs da Aura (bonequinha do chat) a partir de uma base única.
+// Gera os SVGs da Áurea (bonequinha do chat) a partir de uma base única.
 // Uso: node gerar.mjs <pasta de saída>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -142,7 +142,7 @@ const wrap = (title, inner) =>
 const avatar = (key, withExtra = true) => {
   const e = expressions[key];
   return wrap(
-    `Aura ${e.label.toLowerCase()}`,
+    `Áurea ${e.label.toLowerCase()}`,
     `<g clip-path="url(#aura-disc)">${bg}${hairBack}${torsoWide}${headFront}${e.face}</g>${ring}${withExtra ? e.extra : ''}`,
   );
 };
@@ -161,7 +161,7 @@ const wavingArm =
   line('M98 -10 Q102 -2 100 8', 2.4, c.gold) +
   line('M105 -15 Q111 -2 107 11', 2.4, c.gold);
 const welcome = wrap(
-  'Aura acenando',
+  'Áurea acenando',
   `<g clip-path="url(#aura-disc)">${bg}<g transform="translate(-16 2) scale(0.78)">` +
   `${hairBack}${torsoSlim}${headFront}${expressions.comemorando.face}${wavingArm}</g></g>${ring}`,
 );
@@ -187,7 +187,7 @@ const bubble = (bgColor, textColor, bubbleColor) =>
   `<div style="width:40px;height:40px">${files['aura-avatar.svg']}</div>` +
   `<div style="background:${bubbleColor};color:${textColor};font:15px system-ui;padding:10px 14px;border-radius:16px 16px 16px 4px">Bom dia! Hoje você tem 3 tarefas.</div></div>`;
 
-const preview = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Aura - folha de conferência</title>
+const preview = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Áurea - folha de conferência</title>
 <style>body{margin:0;font-family:system-ui}section{padding:28px 32px}svg{display:block;width:100%;height:100%}</style></head><body>
 <section style="background:#12122B">
   <div style="display:flex;gap:32px;align-items:center">
