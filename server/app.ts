@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { authRoutes, requireUser, type AppEnv } from './auth';
 import { config } from './config';
 import type { Db } from './db';
+import { financeRoutes } from './finance/routes';
 import { HttpError } from './http';
 import { chatRoutes } from './routes/chat';
 import { meRoutes } from './routes/me';
@@ -56,6 +57,7 @@ export function createApp(db: Db) {
   priv.route('/projects', projectsRoutes(db));
   priv.route('/push', pushRoutes(db));
   priv.route('/chat', chatRoutes(db));
+  priv.route('/finance', financeRoutes(db));
   app.route('/api', priv);
 
   app.all('/api/*', (c) => c.json({ error: 'nao_encontrado', message: 'Rota não encontrada.' }, 404));

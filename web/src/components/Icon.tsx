@@ -23,6 +23,7 @@ const PATHS = {
   somMudo: 'M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4zM16 9.5l5 5M21 9.5l-5 5',
   parar: 'M8 8h8v8H8z',
   lapis: 'M5 19l1-4L16.5 4.5a1.8 1.8 0 0 1 2.5 0l.5.5a1.8 1.8 0 0 1 0 2.5L9 18l-4 1z',
+  financas: 'M17 8V5H6.5a2.5 2.5 0 0 0 0 5H18a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.5M16 14.5h.01',
 } as const;
 
 export type IconName = keyof typeof PATHS;

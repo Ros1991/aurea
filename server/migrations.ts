@@ -1,4 +1,5 @@
 import type { Db } from './db';
+import { migrateFinance } from './finance/schema';
 
 // Cada item é uma migração. Nunca edite uma migração já aplicada: acrescente outra no fim.
 // Datas ficam como texto AAAA-MM-DD e horários como HH:MM: é a hora "de parede" da agenda,
@@ -133,5 +134,13 @@ export async function migrate(db: Db): Promise<void> {
     // Sem BEGIN explícito: vários comandos numa mesma chamada já rodam como uma transação só.
     await db.exec(`${MIGRATIONS[i]};\nINSERT INTO schema_migrations (version) VALUES (${version});`);
     console.log(`[banco] migração ${version} aplicada`);
+  }
+
+  // O módulo financeiro tem as próprias migrações, que rodam sempre depois das da agenda.
+  // Uma falha nelas não pode impedir a agenda de abrir: fica registrada e só as finanças param.
+  try {
+    await migrateFinance(db);
+  } catch (err) {
+    console.error('[banco] falha nas migrações de finanças; a agenda segue funcionando:', err);
   }
 }

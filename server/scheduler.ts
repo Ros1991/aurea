@@ -1,5 +1,7 @@
 import { addDays, isValidTime } from '../shared/agenda';
 import type { Db } from './db';
+import { morningNote } from './finance/agenda';
+import { financeSweep } from './finance/alerts';
 import { sendToUser } from './push';
 import { isValidTimeZone, localParts, zonedToUtc } from './time';
 
@@ -96,6 +98,8 @@ async function notifyMorning(db: Db, user: SchedUser, tz: string, today: string,
     const next = first.start_time ? ` A primeira é às ${first.start_time}: ${first.title}` : '';
     body = `${hello} ${count}${next}`;
   }
+  // Contas que vencem hoje e amanhã (vazio para quem não usa o módulo financeiro).
+  body += await morningNote(db, user.id, today);
   await sendToUser(
     db,
     user.id,
@@ -122,6 +126,8 @@ export async function runTick(db: Db, now: Date): Promise<void> {
       console.error(`[agendador] falha ao avisar ${user.id}:`, err);
     }
   }
+  // Contas a pagar e avisos do módulo financeiro (só para quem usa o módulo).
+  await financeSweep(db, now);
 }
 
 async function cleanup(db: Db): Promise<void> {

@@ -10,10 +10,11 @@ import { Legal } from './components/Legal';
 import { Login } from './components/Login';
 import { ProjectDot } from './components/ProjectChip';
 import { Settings } from './components/Settings';
+import { Finance, useFinanceEnabled } from './finance/Finance';
 import { isStandalone, syncPush } from './push';
 import type { ChatAction, ChatChanged, MeResponse, Project } from './types';
 
-type View = 'agenda' | 'ajustes';
+type View = 'agenda' | 'ajustes' | 'financas';
 
 const CHAT_HASH = '#/conversa';
 const CHAT_KEY = 'aurea:conversa';
@@ -27,7 +28,12 @@ type Session =
   | { status: 'erro'; message: string }
   | { status: 'dentro'; me: MeResponse };
 
-const viewFromHash = (): View => (window.location.hash === '#/ajustes' ? 'ajustes' : 'agenda');
+const viewFromHash = (): View => {
+  const { hash } = window.location;
+  if (hash === '#/ajustes') return 'ajustes';
+  // Finanças tem as suas próprias abas depois da barra: #/financas/contas, por exemplo.
+  return hash === '#/financas' || hash.startsWith('#/financas/') ? 'financas' : 'agenda';
+};
 
 function chatStartsOpen(): boolean {
   if (window.location.hash === CHAT_HASH) return true;
@@ -57,7 +63,10 @@ export default function App() {
 function Main() {
   const [session, setSession] = useState<Session>({ status: 'carregando' });
   const [projects, setProjects] = useState<Project[]>([]);
-  const [view, setView] = useState<View>(viewFromHash);
+  const [hashView, setView] = useState<View>(viewFromHash);
+  const financeOn = useFinanceEnabled(session.status === 'dentro');
+  // Para quem não tem o módulo de finanças, o endereço dele cai na agenda.
+  const view: View = hashView === 'financas' && financeOn === false ? 'agenda' : hashView;
   const [filter, setFilter] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(chatStartsOpen);
   /** A conversa só é montada quando aberta pela primeira vez; depois fica montada, mesmo fechada. */
@@ -107,7 +116,7 @@ function Main() {
 
   const showOnAgenda = useCallback(
     (actions: ChatAction[]) => {
-      if (window.location.hash === '#/ajustes') window.location.hash = '#/agenda';
+      if (viewFromHash() !== 'agenda') window.location.hash = '#/agenda';
       // No celular em tela cheia a agenda está escondida atrás da conversa.
       setChatFull(false);
       tellAgenda(actions);
@@ -223,6 +232,11 @@ function Main() {
           <a {...chatLink}>
             <Icon name="conversa" /> Conversa
           </a>
+          {financeOn && (
+            <a href="#/financas" className={view === 'financas' ? 'active' : ''} aria-current={view === 'financas' ? 'page' : undefined}>
+              <Icon name="financas" /> Finanças
+            </a>
+          )}
           <a href="#/ajustes" className={view === 'ajustes' ? 'active' : ''} aria-current={view === 'ajustes' ? 'page' : undefined}>
             <Icon name="ajustes" /> Ajustes
           </a>
@@ -288,6 +302,8 @@ function Main() {
             chatOpen={chatOpen}
             onOpenChat={() => toggleChat(true)}
           />
+        ) : view === 'financas' ? (
+          financeOn && <Finance />
         ) : (
           <Settings
             me={me}
@@ -331,6 +347,17 @@ function Main() {
           <Icon name="conversa" size={24} />
           Conversa
         </a>
+        {financeOn && (
+          <a
+            href="#/financas"
+            className={view === 'financas' ? 'active' : ''}
+            aria-current={view === 'financas' ? 'page' : undefined}
+            onClick={leaveChatOnPhone}
+          >
+            <Icon name="financas" size={24} />
+            Finanças
+          </a>
+        )}
         <a
           href="#/ajustes"
           className={view === 'ajustes' ? 'active' : ''}

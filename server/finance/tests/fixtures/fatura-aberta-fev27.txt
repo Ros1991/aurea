@@ -1,0 +1,78 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                 SISBB - Sistema de Informações Banco do Brasil
+25/01/2027                       Auto-Atendimento                       18:40:10
+                          Fatura do Cartão de Crédito
+ 
+ 
+Cliente         : FULANO DE TAL EXEMPLO            
+Nr.Cartão       : 0000.****.****.0000         
+Modalidade      : CARTAO FICTICIO DE TESTE         
+ 
+--------------------------------------------------------------------------------
+                     L A N Ç A M E N T O S    F U T U R O S
+--------------------------------------------------------------------------------
+ 
+DEMONSTRATIVO
+--------------------------------------------------------------------------------
+Data     Transações                             País        Valor R$   Valor US$
+--------------------------------------------------------------------------------
+                                                     
+ 
+         1-FULANO DE TAL                             
+                                                     
+         SALDO FATURA ANTERIOR                  BR          1.012,30        0,00
+                                                     
+ 
+         Pagamentos                                  
+20/01    PGTO. CASH AG.    0000 000000000  200  100        -1.012,30        0,00
+                                                     
+ 
+         Compras a vista                             
+ 
+         Compras Diversas                            
+12/01    PADARIA EXEMPLO        CIDADE A        BR             18,90        0,00
+ 
+         Restaurantes                                
+18/01    IFOOD *LANCHE TESTE    CIDADE B        BR             60,00        0,00
+                                                     
+ 
+         Compras/Pagamento de contas parceladas      
+ 
+         Compras Diversas                            
+05/01    LOJA DE MOVEI PARC 02/10 CIDADE A      BR            100,00        0,00
+14/09    ELETRO ANTIGO PARC 05/06 CIDADE A      BR             50,00        0,00
+15/01    CELULAR NOVO  PARC 01/03 CIDADE A      BR            333,34        0,00
+                                                     
+ 
+         SubTotal                                              562,24        0,00
+                                                     
+ 
+         Total                                                 562,24        0,00
+
+
+
+
+
+
+
+
+
+

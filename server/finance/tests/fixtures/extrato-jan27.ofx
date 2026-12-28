@@ -1,0 +1,145 @@
+OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:UTF-8
+CHARSET:NONE
+COMPRESSION:NONE
+OLDFILEUID:NONE
+NEWFILEUID:NONE
+
+
+<OFX>
+  <SIGNONMSGSRSV1>
+   <SONRS>
+    <STATUS>
+      <CODE>0</CODE>
+      <SEVERITY>INFO</SEVERITY>
+    </STATUS>
+    <DTSERVER>20270129120000[-3:BRT]</DTSERVER>
+    <LANGUAGE>POR</LANGUAGE>
+    <FI>
+     <ORG>Banco de Exemplo</ORG>
+     <FID>1</FID>
+    </FI>
+   </SONRS>
+  </SIGNONMSGSRSV1>
+  <BANKMSGSRSV1>
+    <STMTTRNRS>
+      <TRNUID>1</TRNUID>
+      <STMTRS>
+        <CURDEF>BRL</CURDEF>
+        <BANKACCTFROM>
+          <BANKID>1</BANKID>
+          <BRANCHID>0000</BRANCHID>
+          <ACCTID>0000</ACCTID>
+          <ACCTTYPE>CHECKING</ACCTTYPE>
+        </BANKACCTFROM>
+        <BANKTRANLIST>
+            <DTSTART>20270101000000[-3:BRT]</DTSTART>
+            <DTEND>20270129120000[-3:BRT]</DTEND>
+            <STMTTRN>
+              <TRNTYPE>CREDIT</TRNTYPE>
+              <DTPOSTED>20261231000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>2000.00</TRNAMT>
+              <FITID></FITID>
+              <NAME>Saldo Anterior</NAME>
+              <MEMO></MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>DEBIT</TRNTYPE>
+              <DTPOSTED>20270104000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>-120.00</TRNAMT>
+              <FITID>10.401</FITID>
+              <NAME>Pix - Enviado</NAME>
+              <MEMO>02/01 10:15 FULANO DA FEIRA</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>DEBIT</TRNTYPE>
+              <DTPOSTED>20270105000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>-850.00</TRNAMT>
+              <FITID>10.501</FITID>
+              <NAME>Pagamento de Boleto</NAME>
+              <MEMO>CONDOMINIO EXEMPLO</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>DEBIT</TRNTYPE>
+              <DTPOSTED>20270108000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>-310.45</TRNAMT>
+              <FITID>10.801</FITID>
+              <NAME>Compra com Cartão</NAME>
+              <MEMO>08/01 12:30 MERCADO FICTICIO</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>CREDIT</TRNTYPE>
+              <DTPOSTED>20270111000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>8000.00</TRNAMT>
+              <FITID>101.090.000.001</FITID>
+              <NAME>Pix - Recebido</NAME>
+              <MEMO>10/01 09:00 12345678000199 EMPRESA EXEMPLO LTDA</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>DEBIT</TRNTYPE>
+              <DTPOSTED>20270111000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>-5000.00</TRNAMT>
+              <FITID>9.903</FITID>
+              <NAME>BB Rende Fácil</NAME>
+              <MEMO>Rende Facil</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>DEBIT</TRNTYPE>
+              <DTPOSTED>20270112000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>-95.30</TRNAMT>
+              <FITID>11.201</FITID>
+              <NAME>Pagamento de Boleto</NAME>
+              <MEMO>COMPANHIA DE AGUA</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>CREDIT</TRNTYPE>
+              <DTPOSTED>20270115000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>50.00</TRNAMT>
+              <FITID>151.800.000.002</FITID>
+              <NAME>Pix - Recebido</NAME>
+              <MEMO>15/01 18:00 00011122233 BELTRANO EXEMPLO</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>DEBIT</TRNTYPE>
+              <DTPOSTED>20270120000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>-1012.30</TRNAMT>
+              <FITID>130.000.000.000.001</FITID>
+              <NAME>Pagto cartão crédito</NAME>
+              <MEMO></MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>CREDIT</TRNTYPE>
+              <DTPOSTED>20270120000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>1012.30</TRNAMT>
+              <FITID>9.903</FITID>
+              <NAME>BB Rende Fácil</NAME>
+              <MEMO>Rende Facil</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>DEBIT</TRNTYPE>
+              <DTPOSTED>20270125000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>-80.00</TRNAMT>
+              <FITID>12.501</FITID>
+              <NAME>Pix - Enviado</NAME>
+              <MEMO>25/01 20:10 FULANO DA FEIRA</MEMO>
+            </STMTTRN>
+            <STMTTRN>
+              <TRNTYPE>DEBIT</TRNTYPE>
+              <DTPOSTED>20270125000000[-3:BRT]</DTPOSTED>
+              <TRNAMT>-80.00</TRNAMT>
+              <FITID>12.502</FITID>
+              <NAME>Pix - Enviado</NAME>
+              <MEMO>25/01 20:10 FULANO DA FEIRA</MEMO>
+            </STMTTRN>
+      </BANKTRANLIST>
+      <LEDGERBAL>
+        <BALAMT>3514.25</BALAMT>
+        <DTASOF>20270129000000[-3:BRT]</DTASOF>
+      </LEDGERBAL>
+    </STMTRS>
+    </STMTTRNRS>
+  </BANKMSGSRSV1>
+</OFX>

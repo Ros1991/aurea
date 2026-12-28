@@ -1,0 +1,819 @@
+/* Visual do módulo de finanças. Tudo fica debaixo de .fin-root e reaproveita as cores e as
+   peças do app (cartões, botões, campos); aqui entram só o que é próprio das finanças. */
+
+.fin-root {
+  /* Cores dos gráficos, conferidas para daltonismo e contraste sobre o cartão branco. */
+  --fin-pos: #2f6fb6;
+  --fin-neg: #c9503a;
+  --fin-pos-soft: #dbe7f4;
+  --fin-warn: #a8721a;
+  --fin-warn-soft: #f4e6c9;
+  --fin-gridline: #efe8dc;
+  max-width: 980px;
+}
+
+/* Enquanto os números são buscados de novo, a tela anterior fica no lugar, mais clara. */
+.fin-loading > :not(.overlay):not(.page-head),
+.fin-busy {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+/* ---------- Cabeçalho e abas ---------- */
+
+.fin-head {
+  display: grid;
+  gap: 10px;
+}
+
+.fin-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 -12px;
+  padding: 0 12px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.fin-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.fin-tabs a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 99px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fin-tabs a:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.fin-tabs a.active {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.fin-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+}
+
+.fin-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.fin-filter .segmented {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.fin-filter .segmented button {
+  padding: 0 10px;
+}
+
+.fin-month {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.fin-month h2 {
+  min-width: 150px;
+  font: 600 20px/1.1 var(--serif);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.fin-month h2::first-letter {
+  text-transform: uppercase;
+}
+
+.fin-month h2 span {
+  font: 500 14px/1.2 var(--font);
+  color: var(--muted);
+}
+
+.fin-month .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ---------- Estrutura ---------- */
+
+.fin-grid,
+.fin-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.fin-grid > *,
+.fin-stack > * {
+  min-width: 0;
+}
+
+.fin-root .card {
+  align-content: start;
+  min-width: 0;
+}
+
+.fin-root .card h3 {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.fin-root .card h2 + h2,
+.fin-root form.card h2:not(:first-child) {
+  margin-top: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.fin-root .alert a,
+.fin-root .card-text a,
+.fin-root small a,
+.fin-steps a {
+  font-weight: 600;
+  color: var(--gold);
+}
+
+/* ---------- Números ---------- */
+
+.fin-hero-value {
+  /* O número principal da tela: grande, na mesma letra do resto. */
+  font: 700 46px/1.05 var(--font);
+  letter-spacing: -0.02em;
+}
+
+.fin-hero-value.neg {
+  color: var(--danger);
+}
+
+.fin-hero-sub {
+  margin-top: -8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.fin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 20px;
+}
+
+.fin-stat-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fin-stat-value {
+  font: 700 24px/1.2 var(--font);
+  letter-spacing: -0.01em;
+}
+
+.fin-stat-value.big {
+  font-size: 32px;
+}
+
+.fin-stat-note {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.fin-lines {
+  display: grid;
+  margin: 0;
+}
+
+.fin-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.fin-line dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fin-line dd {
+  flex: none;
+  max-width: 62%;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.fin-line small {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.fin-line.strong {
+  font-weight: 700;
+}
+
+.fin-note {
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  font-size: 14.5px;
+}
+
+.fin-error {
+  color: var(--danger) !important;
+}
+
+/* ---------- Listas ---------- */
+
+.fin-rows,
+.fin-entries {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fin-rows li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.fin-rows li.wrap {
+  flex-wrap: wrap;
+}
+
+/* Detalhe que ocupa a linha inteira, alinhado com o texto principal. */
+.fin-row-extra {
+  order: 5;
+  flex: 1 0 100%;
+  margin-top: -4px;
+  padding-left: 54px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.fin-rows li.done .fin-row-main,
+.fin-rows li.done .fin-amount,
+.fin-rows li.done .fin-date {
+  color: var(--muted);
+}
+
+.fin-date {
+  flex: none;
+  width: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.fin-row-main {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fin-row-main small {
+  display: block;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.fin-row-main .tag {
+  white-space: nowrap;
+}
+
+.fin-root .tag.late {
+  background: var(--danger-soft);
+  color: #7c261d;
+}
+
+.fin-amount {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fin-steps,
+.fin-bullets {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.fin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.fin-inline {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fin-inline .input {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.fin-inline select.input {
+  flex: 0 1 150px;
+}
+
+.fin-money {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fin-money > span {
+  flex: none;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fin-rows .fin-money {
+  flex: 0 1 170px;
+}
+
+.fin-rows .fin-money .input {
+  min-height: 42px;
+  text-align: right;
+}
+
+.fin-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.fin-preview {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Lançamentos ---------- */
+
+.fin-day {
+  display: grid;
+  gap: 2px;
+}
+
+.fin-entries li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'main amount'
+    'cat edit';
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.fin-entries .fin-row-main {
+  grid-area: main;
+}
+
+.fin-entries .fin-amount {
+  grid-area: amount;
+}
+
+.fin-entries .fin-cat {
+  grid-area: cat;
+  width: 100%;
+  max-width: 320px;
+}
+
+.fin-entries .icon-btn {
+  grid-area: edit;
+  justify-self: end;
+}
+
+.fin-cat.empty {
+  border-color: var(--gold-bright);
+  background: var(--gold-soft);
+}
+
+/* ---------- Gráficos ---------- */
+
+.fin-chart {
+  position: relative;
+  min-width: 0;
+}
+
+.fin-chart svg {
+  display: block;
+  overflow: visible;
+  outline: none;
+  touch-action: pan-y;
+}
+
+.fin-chart svg:focus-visible,
+.fin-col:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.fin-col {
+  outline: none;
+  cursor: default;
+}
+
+.fin-gridline {
+  stroke: var(--fin-gridline);
+  stroke-width: 1;
+}
+
+.fin-axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.fin-tick {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-value {
+  fill: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  /* Um contorno na cor do cartão mantém o rótulo legível por cima da linha. */
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.fin-bar.pos {
+  fill: var(--fin-pos);
+}
+
+.fin-bar.neg {
+  fill: var(--fin-neg);
+}
+
+.fin-bar.open {
+  fill-opacity: 0.5;
+}
+
+.fin-bar.on {
+  filter: brightness(1.12);
+}
+
+.fin-path {
+  fill: none;
+  stroke: var(--fin-pos);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.fin-area {
+  fill: var(--fin-pos);
+  fill-opacity: 0.1;
+}
+
+.fin-below {
+  fill: var(--danger-soft);
+  fill-opacity: 0.55;
+}
+
+.fin-dot {
+  fill: var(--fin-pos);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.fin-cross {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.fin-hit {
+  cursor: crosshair;
+}
+
+.fin-tip {
+  position: absolute;
+  top: -6px;
+  z-index: 2;
+  width: max-content;
+  max-width: 220px;
+  padding: 8px 12px;
+  transform: translate(-50%, -100%);
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: 0 10px 24px -12px rgba(42, 36, 32, 0.45);
+  font-size: 13.5px;
+  pointer-events: none;
+}
+
+.fin-tip-title {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fin-tip-title::first-letter {
+  text-transform: uppercase;
+}
+
+.fin-tip-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.fin-tip-row b {
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-tip-row span {
+  color: var(--muted);
+}
+
+.fin-tip-row.strong b {
+  font-size: 15.5px;
+}
+
+.fin-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.fin-key {
+  width: 12px;
+  height: 12px;
+  margin-left: 8px;
+  border-radius: 3px;
+}
+
+.fin-key:first-child {
+  margin-left: 0;
+}
+
+.fin-key.pos {
+  background: var(--fin-pos);
+}
+
+.fin-key.neg {
+  background: var(--fin-neg);
+}
+
+.fin-key.open {
+  opacity: 0.5;
+}
+
+.fin-table summary {
+  width: max-content;
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.fin-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-table th,
+.fin-table td {
+  padding: 7px 0 7px 12px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.fin-table thead th {
+  border-top: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fin-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+/* Medidor: a cor acompanha a gravidade, e a trilha é um tom claro da mesma cor. */
+.fin-meter {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--fin-pos-soft);
+}
+
+.fin-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--fin-pos);
+}
+
+.fin-meter.warn {
+  background: var(--fin-warn-soft);
+}
+
+.fin-meter.warn span {
+  background: var(--fin-warn);
+}
+
+.fin-meter.over {
+  background: var(--danger-soft);
+}
+
+.fin-meter.over span {
+  background: var(--danger);
+}
+
+/* No celular, o botão da linha desce para baixo do texto. */
+@media (max-width: 699px) {
+  .fin-rows li.wrap > .btn {
+    order: 6;
+    margin-left: auto;
+  }
+}
+
+/* ---------- Telas maiores ---------- */
+
+@media (min-width: 700px) {
+  .fin-entries li {
+    grid-template-columns: minmax(0, 1fr) auto 220px auto;
+    grid-template-areas: 'main amount cat edit';
+  }
+}
+
+@media (min-width: 900px) {
+  .fin-tabs {
+    margin: 0;
+    padding: 0;
+  }
+
+  .fin-grid,
+  .fin-stack {
+    gap: 20px;
+  }
+
+  .fin-hero-value {
+    font-size: 54px;
+  }
+}
+
+/* Com espaço, o resumo fica em duas colunas: o mês de um lado, o caixa e a dívida do outro. */
+@media (min-width: 1500px) {
+  .fin-root.wide {
+    max-width: 1500px;
+  }
+
+  .fin-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* ---------- Começo guiado ---------- */
+
+.fin-stepper {
+  margin: 0 -12px;
+  padding: 0 12px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.fin-stepper::-webkit-scrollbar {
+  display: none;
+}
+
+.fin-stepper ol {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fin-stepper a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px 0 8px;
+  border-radius: 99px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fin-stepper a:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.fin-stepper a.active {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.fin-step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fin-stepper a.active .fin-step-n {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #fff;
+}
+
+.fin-stepper a.done .fin-step-n {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.fin-intro {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Avançar e voltar ficam fora do cartão, no pé do passo. */
+.fin-step-nav {
+  margin-top: 4px;
+}
+
+.fin-root form.card .fin-step-nav {
+  margin-top: 10px;
+}
+
+.fin-steps strong,
+.fin-bullets strong {
+  font-weight: 600;
+}

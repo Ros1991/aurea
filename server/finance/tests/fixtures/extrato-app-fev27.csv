@@ -1,0 +1,7 @@
+"Data","Lançamento","Detalhes","N° documento","Valor","Tipo Lançamento"
+"31/01/2027","Saldo Anterior","","","3.514,25",""
+"05/02/2027","Pagamento de Boleto","CONDOMINIO EXEMPLO","20501","-850,00","Saída"
+"10/02/2027","Pix - Recebido","10/02 08:30 12345678000199 EMPRESA EXEMPLO LTDA","100830000003","9.500,00","Entrada"
+"12/02/2027","Pagamento de Boleto","COMPANHIA DE AGUA","21201","110,10","Saída"
+"00/00/0000","Saldo do dia","","","12.054,15",""
+"28/02/2027","S A L D O","","","12.054,15",""

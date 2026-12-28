@@ -1,0 +1,88 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                 SISBB - Sistema de Informações Banco do Brasil
+11/02/2027                       Auto-Atendimento                       08:05:30
+                          Fatura do Cartão de Crédito
+ 
+ 
+Cliente         : FULANO DE TAL EXEMPLO            
+Nr.Cartão       : 0000.****.****.0000         
+Modalidade      : CARTAO FICTICIO DE TESTE         
+ 
+Vencimento      : 20.02.2027          
+Total da fatura : R$ 592,24      
+Pagamento mínimo: R$ 88,84       
+ 
+DEMONSTRATIVO
+--------------------------------------------------------------------------------
+Data     Transações                             País        Valor R$   Valor US$
+--------------------------------------------------------------------------------
+                                                     
+ 
+         1 - FULANO DE TAL EXEMPLO                   
+                                                     
+         SALDO FATURA ANTERIOR                  BR          1.012,30        0,00
+                                                     
+ 
+         Pagamentos                                  
+20.01.2027PGTO DEBITO CONTA 0000 000000000  200000          -1.012,30        0,00
+                                                     
+ 
+         Supermercados                               
+12.01.2027PADARIA EXEMPLO        CIDADE A      BR               18,90        0,00
+05.02.2027FARMACIA TESTE         CIDADE A      BR               30,00        0,00
+                                                     
+ 
+         Restaurantes                                
+18.01.2027IFOOD *LANCHE TESTE    CIDADE B      BR               60,00        0,00
+                                                     
+ 
+         Compras parceladas                          
+05.01.2027LOJA DE MOVEI PARC 02/10 CIDADE A    BR              100,00        0,00
+14.09.2026ELETRO ANTIGO PARC 05/06 CIDADE A    BR               50,00        0,00
+15.01.2027CELULAR NOVO  PARC 01/03 CIDADE A    BR              333,34        0,00
+                                                     
+ 
+         SubTotal                                              592,24        0,00
+                                                     
+ 
+         Total                                                 592,24        0,00
+ 
+ 
+RESUMO EM REAL
+--------------------------------------------------------------------------------
+   Saldo      Pagamento/    Compras/       Total     Lim. extra         Saldo   
+--------------------------------------------------------------------------------
+  1.012,30 -   -1.012,30 +   592,24 =    592,24 -       0,00 =       592,24
+--------------------------------------------------------------------------------
+ 
+LIMITES - R$
+--------------------------------------------------------------------------------
+Total para transações à vista        : 10.000,00
+
+
+
+
+
+
+
+
+
+

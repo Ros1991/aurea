@@ -14,6 +14,7 @@ Cada pessoa entra com a própria conta Google e só enxerga a própria agenda.
 - Telas para computador (barra lateral e colunas) e para celular (lista e barra inferior). A agenda vira tabela, com as colunas da planilha, quando sobra largura para ela.
 - Sugestão de instalar ao abrir o site: no Android e no computador, um botão que instala na hora; no iPhone, um link para o passo a passo ilustrado em `/instalar`.
 - Páginas `/privacidade` e `/termos`, que o Google pede na tela de consentimento.
+- **Finanças** (controle financeiro pessoal): quanto ainda dá para gastar no mês, se o mês fechou no azul, o saldo projetado da conta e a dívida parcelada, a partir da fatura e do extrato do banco. Detalhes na seção [Finanças](#finanças).
 
 Ainda não tem: a importação da planilha atual e as metas de conteúdo por período.
 
@@ -36,6 +37,7 @@ Outros comandos:
 | Comando | O que faz |
 | --- | --- |
 | `npm run typecheck` | Confere os tipos do servidor e do site. |
+| `npm test` | Roda os testes do módulo de finanças (`server/finance/tests`). |
 | `npm run build` | Gera a versão de produção (`web/dist` e `dist/server.js`). |
 | `npm start` | Sobe a versão de produção. |
 
@@ -45,7 +47,9 @@ Outros comandos:
 | --- | --- |
 | `server/` | API (Hono), login, banco, envio de push e o agendador dos lembretes. |
 | `server/aura/` | A conversa: o jeito de falar da Áurea (`prompt.ts`), o que ela pode fazer na agenda (`tools.ts`) e a troca com o modelo (`chat.ts`). |
+| `server/finance/` | O módulo de finanças: leitura dos arquivos do banco (`import/`), contas e cálculos (`calc.ts`), ligação com a agenda, avisos e testes. |
 | `web/` | O site (React + Vite), o manifesto do aplicativo e o service worker (`web/public/sw.js`). |
+| `web/src/finance/` | As telas de finanças. |
 | `shared/` | Tipos e regras da agenda usados pelos dois lados. |
 | `scripts/` | `dev.mjs` (sobe tudo junto) e `make-icons.mjs` (gera os ícones PNG a partir do SVG). |
 
@@ -61,6 +65,7 @@ No computador elas ficam no arquivo `.env` (copie de `.env.example`); no Railway
 | `AUREA_MODEL` | Opcional. Modelo da Áurea. Padrão: `claude-opus-5-5`. |
 | `AUREA_EFFORT` | Opcional. Quanto o modelo pensa antes de responder: `low`, `medium` (padrão), `high`, `xhigh` ou `max`. |
 | `CHAT_DAILY_LIMIT` | Opcional. Mensagens por pessoa a cada 24 horas. Padrão: 200. |
+| `FINANCE_EMAILS` | Opcional. E-mails que enxergam a seção Finanças, separados por vírgula. Vazio (padrão) mostra a seção para todas as contas. |
 | `PUBLIC_URL` | Endereço público, sem barra no fim. Em produção: `https://aureasecretaria.com.br`. |
 | `DATABASE_URL` | Postgres. No Railway: `${{Postgres.DATABASE_URL}}`. Vazio no computador usa o banco embutido. |
 | `NODE_ENV` | `production` no Railway. Desliga o login de teste e exige `DATABASE_URL`. |
@@ -83,6 +88,29 @@ A **Conversa** é um painel que abre junto da agenda: ao lado dela no computador
 - **Nome e jeito de falar**: ficam no começo de `server/aura/prompt.ts`.
 
 O servidor registra uma linha por resposta, com o número de chamadas e de tokens, sem o texto da conversa.
+
+## Finanças
+
+Controle financeiro pessoal, na seção **Finanças** do menu. Cada conta só vê os próprios números, e nada é criado para quem nunca abriu a seção. O módulo fica todo em pastas próprias (`server/finance/`, `web/src/finance/` e `shared/finance.ts`) e em tabelas próprias, com nomes que começam por `fin_`.
+
+**Duas visões sobre os mesmos lançamentos:**
+
+- **Resultado do mês** (mês do calendário): ganho menos gasto. O ganho é o salário daquele mês, que cai no mês seguinte: uma previsão que vira o valor real quando o depósito aparece no extrato. O gasto conta pela data da compra, e a compra parcelada entra inteira no mês em que foi feita.
+- **Caixa** (datas reais): salário no dia em que cai, fatura no vencimento, cada conta no seu dia. Projeta o saldo da conta dos próximos meses e avisa se ele ficar negativo.
+- **Livre para gastar** = ganho previsto do mês − contas do mês − parcelas que contam no mês − o que já foi gasto à vista. Aparece também dividido pelos dias que faltam.
+- **Dívida parcelada** = total das parcelas que ainda vão vencer. É ela que liga as duas visões: resultado = livre − variação da dívida. Uma compra de R$ 1.000 em 10 vezes tira R$ 1.000 do resultado do mês, R$ 100 do livre de cada um dos dez meses, e faz a dívida subir R$ 900 e cair R$ 100 por mês.
+
+**Como começar.** Quem abre a seção pela primeira vez vê um passo a passo no lugar das abas: (1) o **dia de início**, que é o dia de corte e cada pessoa escolhe o seu (o dia 1º de um mês é o mais simples, mas qualquer dia serve, até dois anos para trás ou um ano para a frente); (2) o saldo da conta nesse dia (somando o que estiver em aplicação automática), os dias do cartão e o salário previsto; (3) as contas que se repetem (fixas, variáveis, anuais, com ou sem número de parcelas); (4) a primeira importação, com as faturas do cartão e o extrato da conta; (5) a conferência, com a classificação do que veio sem categoria. Dá para pular passos e voltar depois, e tudo continua editável nas abas. Enquanto a pessoa não conclui, nenhum aviso de finanças é enviado. O que aconteceu antes do dia de início fica de fora das contas: serve só para a dívida parcelada inicial, para a média dos gastos e para ensinar as categorias. Com o início no meio do mês, o primeiro mês é parcial: só entram os gastos e as contas do dia de início em diante.
+
+**Importação.** Arquivos do Banco do Brasil: fatura do cartão em texto (`.txt`, fechada ou em aberto) e extrato da conta em `.csv` ou `.ofx`. O que já foi importado não entra de novo, então pode enviar períodos que se sobrepõem. A fatura fechada é a que vale: ao chegar, substitui o que tinha vindo da fatura em aberto. Parcelas ("PARC 03/10") viram uma compra parcelada com as parcelas restantes projetadas; as compras de antes do início entram só como dívida parcelada inicial. O pagamento da fatura e a aplicação automática são transferências, não gasto.
+
+**Categorias.** Cada lançamento recebe uma categoria por regras de texto. Ao escolher a categoria de um lançamento na aba *Lançamentos*, a escolha vira regra: vale para os iguais e para os próximos. O salário é reconhecido assim: classifique o depósito uma vez como *Salário*.
+
+**Ligação com a agenda.** Cada conta paga pela conta corrente e cada fatura vira uma tarefa no dia do vencimento, com o valor, no projeto **Finanças** (criado sozinho na primeira conta cadastrada ou na primeira fatura importada, com sino próprio). Quando o pagamento aparece no extrato, a tarefa é marcada como feita; marcar à mão também vale. O bom-dia inclui "hoje vence" e "amanhã vence". Outros avisos: a fatura fechou, o salário caiu (com o livre refeito), o gasto passou de 80% do livre, a projeção ficou negativa e faz dias que nada é importado.
+
+**Testes.** `npm test` roda os testes do módulo com arquivos de exemplo **inventados** (`server/finance/tests/fixtures`, gerados por `gerar-exemplos.mjs`). Nenhum extrato ou fatura real deve entrar no repositório, que é público.
+
+Ainda não tem: finanças na conversa com a Áurea, ligação direta com o banco (Open Finance), relatórios por categoria, metas e reserva.
 
 ## Login com Google
 

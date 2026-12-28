@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 
-const UPDATED = '17 de dezembro de 2026';
+const UPDATED = '28 de dezembro de 2026';
 
 /** Política de privacidade e termos de uso: páginas públicas, exigidas no cadastro do app no Google. */
 export function Legal({ kind }: { kind: 'privacidade' | 'termos' }) {
@@ -50,6 +50,13 @@ export function Legal({ kind }: { kind: 'privacidade' | 'termos' }) {
               <strong>Conversa com a Áurea:</strong> as mensagens que você troca com a assistente e o que ela
               anota para lembrar depois (suas rotinas e preferências). Você pode apagar a conversa e cada
               lembrança em Ajustes.
+            </li>
+            <li>
+              <strong>Finanças (só se você usar):</strong> o saldo e o salário que você informa, as contas que
+              cadastra e os lançamentos dos extratos e das faturas que você envia. Servem só para montar os seus
+              números e ficam guardados no banco de dados da Áurea; não são enviados à Anthropic. As contas a pagar
+              viram tarefas na sua agenda, com nome e valor, e como tarefas seguem o que está dito abaixo sobre a
+              conversa.
             </li>
             <li>
               <strong>Notificações:</strong> o identificador que o seu navegador gera para este aparelho receber
