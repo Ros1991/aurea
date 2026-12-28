@@ -11,16 +11,23 @@ import {
   type CashEvent,
   type CashView,
   type CategoryKind,
+  type CategoryReport,
+  type CategoryReportRow,
   type CategorySystem,
   type EntrySource,
   type FinBill,
   type FinCategory,
   type FinSettings,
+  type GoalKind,
+  type GoalMove,
+  type GoalsView,
+  type GoalView,
   type InstallmentView,
   type InvoiceView,
   type Month,
   type MonthPoint,
   type MonthSummary,
+  type OutlookMonth,
   type SalaryView,
 } from '../../shared/finance';
 
@@ -48,6 +55,8 @@ export interface CalcEntry {
   billMonthId: string | null;
   /** Conta: mês da fatura que este lançamento pagou. */
   invoicePaid: Month | null;
+  /** Anotado à mão: ainda não veio num arquivo do banco. */
+  manual?: boolean;
 }
 
 export interface CalcInstallment {
@@ -58,7 +67,22 @@ export interface CalcInstallment {
   parcelAmount: number;
   /** Fatura em que veio (ou viria) a primeira parcela. */
   firstInvoice: Month;
+  categoryId?: string | null;
 }
+
+export interface CalcGoal {
+  id: string;
+  kind: GoalKind;
+  name: string;
+  /** Valor a alcançar; na reserva medida em meses fica zero e o alvo é calculado. */
+  target: number;
+  months: number | null;
+  targetMonth: Month | null;
+  monthly: number;
+  archived: boolean;
+}
+
+export type CalcGoalMove = GoalMove;
 
 export interface CalcBillMonth {
   id: string;
@@ -94,6 +118,8 @@ export interface FinanceData {
   salaries: Map<Month, number>;
   /** Até que dia as faturas importadas cobrem as compras no cartão. */
   cardKnownUntil: string | null;
+  goals?: CalcGoal[];
+  goalMoves?: CalcGoalMove[];
 }
 
 interface Parcel {
@@ -318,6 +344,145 @@ export function createCalc(data: FinanceData, today: string) {
       (e) => e.amount,
     );
 
+  // ---------- Metas e reserva ----------
+
+  const goals = data.goals ?? [];
+  const movesByGoal = group(data.goalMoves ?? [], (m) => m.goalId);
+
+  /** Custo de um mês: contas, parcelas e gasto do dia a dia. */
+  const costOf = (month: Month) =>
+    sumOf(billsOf(month).filter((b) => !b.skipped), (b) => b.amount) +
+    parcelsIn(month) -
+    sumOf(spotIn(month), (e) => e.amount);
+
+  let costMemo: { amount: number; months: number } | null = null;
+  /** Custo médio dos últimos meses fechados; sem nenhum, uma estimativa pelo mês atual. */
+  function monthlyCost(): { amount: number; months: number } {
+    if (costMemo) return costMemo;
+    const closed: number[] = [];
+    for (let m = addMonths(currentMonth, -1); m >= startMonth && closed.length < 3; m = addMonths(m, -1)) {
+      // O mês do início, quando é parcial, puxaria a média para baixo.
+      if (m === startMonth && partialFrom) continue;
+      closed.push(costOf(m));
+    }
+    if (closed.length) {
+      costMemo = { amount: Math.round(sumOf(closed, (v) => v) / closed.length), months: closed.length };
+    } else {
+      const m = currentMonth < startMonth ? startMonth : currentMonth;
+      const fixed = sumOf(billsOf(m).filter((b) => !b.skipped), (b) => b.amount) + parcelsIn(m);
+      costMemo = { amount: fixed + everyday().monthly, months: 0 };
+    }
+    return costMemo;
+  }
+
+  const targetOf = (goal: CalcGoal) =>
+    goal.kind === 'reserva' && goal.months !== null ? goal.months * monthlyCost().amount : goal.target;
+
+  const savedOf = (goalId: string) => sumOf(movesByGoal.get(goalId) ?? [], (m) => m.amount);
+
+  /** Depósitos e retiradas de um mês, sem contar o que já estava guardado quando a meta foi criada. */
+  function movedIn(goalId: string, month: Month): { deposits: number; withdrawals: number } {
+    let deposits = 0;
+    let withdrawals = 0;
+    for (const move of movesByGoal.get(goalId) ?? []) {
+      if (move.opening || monthOf(move.date) !== month) continue;
+      if (move.amount > 0) deposits += move.amount;
+      else withdrawals -= move.amount;
+    }
+    return { deposits, withdrawals };
+  }
+
+  const planCache = new Map<string, Map<Month, number>>();
+
+  /**
+   * Quanto a meta separa num mês, do atual em diante: o plano mensal (até alcançar o alvo) ou o que
+   * já foi guardado no mês, se for mais. O que foi retirado volta para o livre.
+   */
+  function plannedSaving(goal: CalcGoal, month: Month): number {
+    let cache = planCache.get(goal.id);
+    if (!cache) {
+      cache = new Map();
+      planCache.set(goal.id, cache);
+    }
+    const hit = cache.get(month);
+    if (hit !== undefined) return hit;
+
+    const target = targetOf(goal);
+    const now = movedIn(goal.id, currentMonth);
+    // O que estava guardado antes de este mês começar a contar.
+    let saved = savedOf(goal.id) - now.deposits + now.withdrawals;
+    let value = 0;
+    for (let m = currentMonth; m <= month; m = addMonths(m, 1)) {
+      const moved = m === currentMonth ? now : { deposits: 0, withdrawals: 0 };
+      const room = target > 0 ? Math.max(0, target - saved) : Number.POSITIVE_INFINITY;
+      const plan = goal.archived ? 0 : Math.min(goal.monthly, room);
+      value = Math.max(plan, moved.deposits) - moved.withdrawals;
+      cache.set(m, value);
+      saved += value;
+    }
+    return value;
+  }
+
+  /** Guardar para metas e reserva no mês: o que já aconteceu (mês passado) ou o planejado. */
+  function savingIn(month: Month): number {
+    if (!goals.length) return 0;
+    if (month < currentMonth) {
+      return sumOf(goals, (goal) => {
+        const moved = movedIn(goal.id, month);
+        return moved.deposits - moved.withdrawals;
+      });
+    }
+    return sumOf(goals, (goal) => plannedSaving(goal, month));
+  }
+
+  function goalsView(): GoalsView {
+    const cost = monthlyCost();
+    const list = goals.map((goal): GoalView => {
+      const target = targetOf(goal);
+      const saved = savedOf(goal.id);
+      const now = movedIn(goal.id, currentMonth);
+      const missing = Math.max(0, target - saved);
+
+      let suggested: number | null = null;
+      if (goal.kind === 'meta' && goal.targetMonth && missing > 0) {
+        const monthsLeft = Math.max(1, monthsBetween(currentMonth, goal.targetMonth) + 1);
+        suggested = Math.ceil(missing / monthsLeft);
+      }
+
+      let reachMonth: Month | null = null;
+      if (target > 0 && missing > 0 && goal.monthly > 0 && !goal.archived) {
+        // Neste mês ainda cabe o que falta do plano; depois, um plano inteiro por mês.
+        const after = missing - Math.max(0, goal.monthly - now.deposits);
+        const more = after <= 0 ? 0 : Math.ceil(after / goal.monthly);
+        reachMonth = more <= 600 ? addMonths(currentMonth, more) : null;
+      }
+
+      return {
+        id: goal.id,
+        kind: goal.kind,
+        name: goal.name,
+        target,
+        months: goal.months,
+        targetMonth: goal.targetMonth,
+        monthly: goal.monthly,
+        saved,
+        missing,
+        percent: target > 0 ? Math.min(100, Math.floor((saved * 100) / target)) : 0,
+        savedThisMonth: now.deposits - now.withdrawals,
+        suggested,
+        reachMonth,
+        done: target > 0 && saved >= target,
+        archived: goal.archived,
+      };
+    });
+    return {
+      goals: list,
+      monthlyCost: cost.amount,
+      monthlyCostMonths: cost.months,
+      totalSaved: sumOf(list.filter((g) => !g.archived), (g) => g.saved),
+    };
+  }
+
   // ---------- Resumo do mês ----------
 
   function monthSummary(month: Month): MonthSummary {
@@ -329,7 +494,8 @@ export function createCalc(data: FinanceData, today: string) {
     const parcels = parcelsIn(month);
     const spotEntries = spotIn(month);
     const spot = 0 - sumOf(spotEntries, (e) => e.amount);
-    const budget = income - billsTotal - parcels;
+    const saving = savingIn(month);
+    const budget = income - billsTotal - parcels - saving;
     const free = budget - spot;
     const bought = newInstallments(month);
     const spending = spot + bought + billsTotal;
@@ -362,6 +528,7 @@ export function createCalc(data: FinanceData, today: string) {
       parcels,
       spot,
       budget,
+      saving,
       free,
       daysLeft,
       perDay: daysLeft > 0 ? Math.trunc(free / daysLeft) : null,
@@ -401,6 +568,111 @@ export function createCalc(data: FinanceData, today: string) {
       });
     }
     return points;
+  }
+
+  // ---------- Relatório por categoria ----------
+
+  const planCategory = (plan: CalcInstallment): string | null =>
+    plan.categoryId ?? (parcelEntries.get(plan.id) ?? []).find((e) => e.categoryId)?.categoryId ?? null;
+
+  type Parts = { name: string; categoryId: string | null; spot: number; installments: number; bills: number };
+
+  /**
+   * O gasto de um mês repartido por categoria, pela data da compra: o que foi à vista, o valor cheio
+   * das compras parceladas feitas no mês e as contas do mês. A soma é o gasto do mês.
+   */
+  function spendingByCategory(month: Month): Map<string, Parts> {
+    const map = new Map<string, Parts>();
+    const row = (key: string, name: string, categoryId: string | null): Parts => {
+      let parts = map.get(key);
+      if (!parts) {
+        parts = { name, categoryId, spot: 0, installments: 0, bills: 0 };
+        map.set(key, parts);
+      }
+      return parts;
+    };
+    const ofCategory = (id: string | null) =>
+      id && categoryById.has(id)
+        ? row(id, (categoryById.get(id) as FinCategory).name, id)
+        : row('', 'Sem categoria', null);
+
+    for (const e of spotIn(month)) ofCategory(e.categoryId).spot -= e.amount;
+    for (const plan of data.installments) {
+      if (monthOf(plan.purchaseDate) !== month || plan.purchaseDate < startDate) continue;
+      ofCategory(planCategory(plan)).installments += planTotal(plan);
+    }
+    for (const b of billsOf(month)) {
+      if (b.skipped) continue;
+      const categoryId = billById.get(b.billId)?.categoryId ?? null;
+      // Conta sem categoria aparece com o próprio nome: diz mais do que "sem categoria".
+      const parts = categoryId && categoryById.has(categoryId) ? ofCategory(categoryId) : row(`conta:${b.billId}`, b.name, null);
+      parts.bills += b.amount;
+    }
+    return map;
+  }
+
+  function report(month: Month, span = 6): CategoryReport {
+    const earliest = addMonths(month, -(span - 1));
+    const months: Month[] = [];
+    for (let m = earliest < startMonth ? startMonth : earliest; m <= month; m = addMonths(m, 1)) months.push(m);
+    if (!months.length) months.push(month);
+    const perMonth = months.map(spendingByCategory);
+    const amountOf = (parts: Parts | undefined) => (parts ? parts.spot + parts.installments + parts.bills : 0);
+    const shown = perMonth[perMonth.length - 1];
+    const total = sumOf([...shown.values()], amountOf);
+
+    const keys = new Set<string>();
+    for (const map of perMonth) for (const key of map.keys()) keys.add(key);
+
+    const rows: CategoryReportRow[] = [...keys].map((key) => {
+      const history = perMonth.map((map) => amountOf(map.get(key)));
+      const now = shown.get(key);
+      const named = now ?? perMonth.map((map) => map.get(key)).find(Boolean);
+      const before = history.slice(0, -1).slice(-3);
+      const amount = amountOf(now);
+      return {
+        key,
+        categoryId: named?.categoryId ?? null,
+        name: named?.name ?? 'Sem categoria',
+        amount,
+        share: total > 0 && amount > 0 ? Math.round((amount * 100) / total) : 0,
+        average: before.length ? Math.round(sumOf(before, (v) => v) / before.length) : null,
+        history,
+        spot: now?.spot ?? 0,
+        installments: now?.installments ?? 0,
+        bills: now?.bills ?? 0,
+      };
+    });
+    rows.sort((a, b) => b.amount - a.amount || (b.average ?? 0) - (a.average ?? 0) || a.name.localeCompare(b.name, 'pt-BR'));
+
+    return {
+      month,
+      months,
+      total,
+      totals: perMonth.map((map) => sumOf([...map.values()], amountOf)),
+      income: monthSummary(month).income,
+      rows: rows.filter((r) => r.amount !== 0 || r.history.some((v) => v !== 0)),
+    };
+  }
+
+  // ---------- Próximos meses ----------
+
+  /** O que sobra para o dia a dia em cada mês, do atual em diante, pelo que já se sabe. */
+  function outlook(count = 6): OutlookMonth[] {
+    const first = currentMonth < startMonth ? startMonth : currentMonth;
+    return Array.from({ length: count }, (_, i) => {
+      const s = monthSummary(addMonths(first, i));
+      return {
+        month: s.month,
+        income: s.income,
+        bills: s.billsTotal,
+        parcels: s.parcels,
+        saving: s.saving,
+        budget: s.budget,
+        spot: s.spot,
+        free: s.free,
+      };
+    });
   }
 
   // ---------- Dívida parcelada ----------
@@ -483,7 +755,8 @@ export function createCalc(data: FinanceData, today: string) {
   const cardKnownUntil =
     [
       data.cardKnownUntil,
-      ...cardEntries.filter((e) => !e.installmentId && systemOf(e) !== 'fatura').map((e) => e.date),
+      // Uma anotação feita à mão não diz que o resto do cartão já é conhecido até aquele dia.
+      ...cardEntries.filter((e) => !e.installmentId && !e.manual && systemOf(e) !== 'fatura').map((e) => e.date),
     ]
       .filter((d): d is string => d !== null)
       .sort()
@@ -676,6 +949,9 @@ export function createCalc(data: FinanceData, today: string) {
     salaries,
     systemOf,
     natureOf,
+    goalsView,
+    report,
+    outlook,
   };
 }
 

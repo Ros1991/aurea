@@ -41,6 +41,8 @@ export interface FinEntry {
   /** Conta a pagar que este lançamento quitou. */
   billMonthId: string | null;
   billName: string | null;
+  /** Anotado à mão (pela tela ou pela conversa), antes de aparecer num arquivo do banco. */
+  manual: boolean;
 }
 
 export type BillKind = 'fixa' | 'variavel' | 'anual';
@@ -144,6 +146,11 @@ export interface MonthSummary {
   spot: number;
   /** Ganho menos contas e parcelas: o que sobra para o dia a dia. */
   budget: number;
+  /**
+   * Guardar para metas e reserva: no mês atual e nos próximos, o planejado (ou o que já foi guardado,
+   * se for mais); nos meses passados, o que foi guardado de fato. Retirada entra com sinal contrário.
+   */
+  saving: number;
   /** Livre para gastar: budget menos o que já foi gasto à vista. */
   free: number;
   daysLeft: number;
@@ -250,6 +257,129 @@ export interface FinSummary {
     daysSinceImport: number | null;
     hasData: boolean;
   };
+  goals: GoalsView;
+  /** O mês atual e os próximos, pelo que já se sabe: quanto sobra para o dia a dia em cada um. */
+  outlook: OutlookMonth[];
+}
+
+// ---------- Metas e reserva ----------
+
+export type GoalKind = 'reserva' | 'meta';
+
+export interface GoalView {
+  id: string;
+  kind: GoalKind;
+  name: string;
+  /** Valor a alcançar. Na reserva medida em meses, é calculado pelo custo de um mês. */
+  target: number;
+  /** Só na reserva: quantos meses de custo ela deve cobrir; nulo quando o alvo é um valor fixo. */
+  months: number | null;
+  /** Só na meta: mês em que a pessoa quer chegar lá. */
+  targetMonth: Month | null;
+  /** Quanto a pessoa decidiu guardar por mês. Zero = sem plano mensal. */
+  monthly: number;
+  saved: number;
+  missing: number;
+  /** De 0 a 100. */
+  percent: number;
+  /** Guardado neste mês (depósitos menos retiradas). */
+  savedThisMonth: number;
+  /** Meta com data: quanto guardar por mês, a partir deste, para chegar a tempo. */
+  suggested: number | null;
+  /** Mês em que o alvo é alcançado no ritmo do plano mensal; nulo sem plano ou sem alvo. */
+  reachMonth: Month | null;
+  done: boolean;
+  archived: boolean;
+}
+
+export interface GoalMove {
+  id: string;
+  goalId: string;
+  date: string;
+  /** Positivo = guardou; negativo = retirou. */
+  amount: number;
+  note: string;
+  /** O que já estava guardado quando a meta foi criada: não conta como depósito do mês. */
+  opening: boolean;
+}
+
+export interface GoalsView {
+  goals: GoalView[];
+  /** Custo de um mês (contas, parcelas e dia a dia): a base da reserva medida em meses. */
+  monthlyCost: number;
+  /** Quantos meses fechados entraram nessa média; zero = estimativa pelo mês atual. */
+  monthlyCostMonths: number;
+  totalSaved: number;
+}
+
+export interface GoalInput {
+  kind: GoalKind;
+  name: string;
+  target?: number;
+  months?: number | null;
+  targetMonth?: Month | null;
+  monthly?: number;
+  /** Só ao criar: quanto já está guardado. */
+  saved?: number;
+  archived?: boolean;
+}
+
+// ---------- Relatório por categoria ----------
+
+export interface CategoryReportRow {
+  /** Identifica a linha: o id da categoria, vazio para "sem categoria" ou "conta:<id>" para uma conta sem categoria. */
+  key: string;
+  categoryId: string | null;
+  name: string;
+  /** Gasto da categoria no mês, pela data da compra (compra parcelada entra inteira). */
+  amount: number;
+  /** Parte do gasto do mês, de 0 a 100. */
+  share: number;
+  /** Média dos meses anteriores mostrados (até três); nulo sem histórico. */
+  average: number | null;
+  /** Um valor por mês do histórico, na mesma ordem de `months`. */
+  history: number[];
+  spot: number;
+  installments: number;
+  bills: number;
+}
+
+export interface CategoryReport {
+  month: Month;
+  /** Meses do histórico, do mais antigo até o mês mostrado (no máximo seis). */
+  months: Month[];
+  total: number;
+  totals: number[];
+  income: number;
+  rows: CategoryReportRow[];
+}
+
+// ---------- Próximos meses e simulação de compra ----------
+
+export interface OutlookMonth {
+  month: Month;
+  income: number;
+  bills: number;
+  parcels: number;
+  saving: number;
+  /** O que sobra para o dia a dia depois de contas, parcelas e do que vai ser guardado. */
+  budget: number;
+  /** Gasto já feito no dia a dia (só no mês atual). */
+  spot: number;
+  free: number;
+}
+
+export interface NoteInput {
+  /** Dia da compra. */
+  date: string;
+  description: string;
+  /** Centavos, sempre positivo. */
+  amount: number;
+  kind?: 'gasto' | 'receita';
+  source?: EntrySource;
+  /** Compra parcelada no cartão: em quantas vezes. */
+  parcels?: number;
+  categoryId?: string | null;
 }
 
 export interface FinRule {
@@ -293,6 +423,10 @@ export interface ImportResult {
   salaryFound: number;
   invoiceMonth: Month | null;
   closingBalance: { date: string; amount: number } | null;
+  /** Anotações feitas à mão que o arquivo confirmou (o lançamento do banco ficou no lugar). */
+  notesMatched: number;
+  /** Anotações do período do arquivo que não apareceram nele e foram retiradas. */
+  notesDropped: number;
 }
 
 export interface ImportRecord {

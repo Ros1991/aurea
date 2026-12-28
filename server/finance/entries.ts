@@ -1,6 +1,8 @@
+import { isValidDate } from '../../shared/agenda';
 import { daysBetween, isValidMonth, dateIn, type EntrySource, type FinEntry, type Month } from '../../shared/finance';
 import type { Db } from '../db';
 import { bad, notFound } from '../http';
+import { normalize } from './import/text';
 import { assertCategory, learnRule } from './store';
 
 // Lista de lançamentos e as duas coisas que a pessoa pode ensinar em cada um:
@@ -21,11 +23,13 @@ interface EntryRow {
   parcel_of: number | null;
   bill_month_id: string | null;
   bill_name: string | null;
+  manual: boolean;
 }
 
 const SELECT = `
   SELECT e.id, e.source, e.date, e.posted_on, e.invoice_month, e.description, e.amount, e.category_id,
-         e.category_manual, e.installment_id, e.parcel, i.parcels AS parcel_of, e.bill_month_id, b.name AS bill_name
+         e.category_manual, e.installment_id, e.parcel, i.parcels AS parcel_of, e.bill_month_id, b.name AS bill_name,
+         e.manual
     FROM fin_entries e
     LEFT JOIN fin_installments i ON i.id = e.installment_id
     LEFT JOIN fin_bill_months bm ON bm.id = e.bill_month_id
@@ -47,15 +51,26 @@ function toEntry(r: EntryRow): FinEntry {
     parcelOf: r.parcel_of,
     billMonthId: r.bill_month_id,
     billName: r.bill_name,
+    manual: r.manual,
   };
 }
 
+export interface EntryFilter {
+  month?: string;
+  uncategorized?: boolean;
+  since?: string;
+  /** Intervalo de dias (pelo dia da compra), no lugar do mês. */
+  from?: string;
+  to?: string;
+  categoryId?: string;
+  /** Trecho do texto do lançamento, sem diferenciar maiúsculas nem acentos. */
+  text?: string;
+  source?: EntrySource;
+  limit?: number;
+}
+
 /** Lançamentos de um mês (pelo dia da compra) ou, sem mês, os que ainda estão sem categoria. */
-export async function listEntries(
-  db: Db,
-  userId: string,
-  opts: { month?: string; uncategorized?: boolean; since?: string },
-): Promise<FinEntry[]> {
+export async function listEntries(db: Db, userId: string, opts: EntryFilter): Promise<FinEntry[]> {
   const where = ['e.user_id = $1'];
   const params: unknown[] = [userId];
   if (opts.month !== undefined) {
@@ -68,8 +83,30 @@ export async function listEntries(
     params.push(opts.since ?? '0000-01-01');
     where.push(`e.date >= $${params.length}`);
   }
+  if (opts.from !== undefined || opts.to !== undefined) {
+    const from = opts.from ?? '0000-01-01';
+    const to = opts.to ?? '9999-12-31';
+    if (!isValidDate(from) && from !== '0000-01-01') throw bad('Dia inicial inválido.');
+    if (!isValidDate(to) && to !== '9999-12-31') throw bad('Dia final inválido.');
+    params.push(from, to);
+    where.push(`e.date >= $${params.length - 1} AND e.date <= $${params.length}`);
+  }
+  if (opts.categoryId) {
+    params.push(opts.categoryId);
+    where.push(`e.category_id = $${params.length}`);
+  }
+  if (opts.source) {
+    params.push(opts.source);
+    where.push(`e.source = $${params.length}`);
+  }
+  if (opts.text && normalize(opts.text)) {
+    // A chave de comparação já está em maiúsculas e sem acento.
+    params.push(normalize(opts.text));
+    where.push(`strpos(e.match_key, $${params.length}::text) > 0`);
+  }
+  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 800), 1), 800);
   const rows = await db.query<EntryRow>(
-    `${SELECT} WHERE ${where.join(' AND ')} ORDER BY e.date DESC, e.amount, e.id LIMIT 800`,
+    `${SELECT} WHERE ${where.join(' AND ')} ORDER BY e.date DESC, e.amount, e.id LIMIT ${limit}`,
     params,
   );
   return rows.map(toEntry);

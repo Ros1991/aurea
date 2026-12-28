@@ -5,21 +5,25 @@ import { fin } from './api';
 import { Bills } from './Bills';
 import { Entries } from './Entries';
 import { FinSettingsPage } from './FinSettings';
+import { Goals } from './Goals';
 import { ImportPage } from './ImportPage';
 import { Overview } from './Overview';
+import { Reports } from './Reports';
 import { Start, StartSteps, startStep } from './Start';
 import './finance.css';
 
 // Página de finanças: resumo (livre, resultado, dívida e caixa), contas a pagar, lançamentos,
-// importação e ajustes. Quem ainda não começou vê o começo guiado no lugar das abas.
+// relatórios por categoria, metas e reserva, importação e ajustes. Quem ainda não começou vê o começo guiado no lugar das abas.
 // Tudo o que é de finanças mora nesta pasta.
 
-type Tab = 'resumo' | 'contas' | 'lancamentos' | 'importar' | 'ajustes';
+type Tab = 'resumo' | 'contas' | 'lancamentos' | 'relatorios' | 'metas' | 'importar' | 'ajustes';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'resumo', label: 'Resumo' },
   { id: 'contas', label: 'Contas' },
   { id: 'lancamentos', label: 'Lançamentos' },
+  { id: 'relatorios', label: 'Relatórios' },
+  { id: 'metas', label: 'Metas' },
   { id: 'importar', label: 'Importar' },
   { id: 'ajustes', label: 'Ajustes' },
 ];
@@ -64,6 +68,18 @@ export interface FinanceData {
   setMonth: (month: Month) => void;
   /** Busca tudo de novo depois de uma mudança. */
   reload: () => Promise<void>;
+  /** Muda quando a Áurea mexe nas finanças pela conversa: as listas de cada aba buscam de novo. */
+  rev: number;
+}
+
+/** Traz a aba aberta para dentro da faixa quando ela está fora da vista (no celular as abas rolam de lado). */
+function revealTab(el: HTMLAnchorElement | null) {
+  const nav = el?.parentElement;
+  if (!el || !nav) return;
+  const tab = el.getBoundingClientRect();
+  const strip = nav.getBoundingClientRect();
+  if (tab.left < strip.left) nav.scrollLeft -= strip.left - tab.left + 12;
+  else if (tab.right > strip.right) nav.scrollLeft += tab.right - strip.right + 12;
 }
 
 export function Finance() {
@@ -74,6 +90,7 @@ export function Finance() {
   const [bills, setBills] = useState<FinBill[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [rev, setRev] = useState(0);
 
   useEffect(() => {
     const onHash = () => setRoute(routeFromHash());
@@ -101,6 +118,17 @@ export function Finance() {
   }, [load, month]);
 
   const reload = useCallback(() => load(month), [load, month]);
+
+  // A conversa com a Áurea fica aberta ao lado: quando ela anota um gasto ou muda uma conta,
+  // os números desta tela são buscados de novo.
+  useEffect(() => {
+    const onChat = () => {
+      setRev((r) => r + 1);
+      void load(month);
+    };
+    window.addEventListener('aurea:financas', onChat);
+    return () => window.removeEventListener('aurea:financas', onChat);
+  }, [load, month]);
 
   if (!summary) {
     return (
@@ -135,6 +163,7 @@ export function Finance() {
     maxMonth: addMonths(current, 12),
     setMonth,
     reload,
+    rev,
   };
 
   // Quem ainda não concluiu o começo guiado vê os passos no lugar das abas.
@@ -156,7 +185,9 @@ export function Finance() {
   }
 
   return (
-    <div className={`page fin-root${route.tab === 'resumo' ? ' wide' : ''}${loading ? ' fin-loading' : ''}`}>
+    <div
+      className={`page fin-root${route.tab === 'resumo' || route.tab === 'relatorios' ? ' wide' : ''}${loading ? ' fin-loading' : ''}`}
+    >
       <header className="page-head fin-head">
         <h1>Finanças</h1>
         <nav className="fin-tabs" aria-label="Partes de Finanças">
@@ -164,6 +195,7 @@ export function Finance() {
             <a
               key={t.id}
               href={t.id === 'resumo' ? '#/financas' : `#/financas/${t.id}`}
+              ref={route.tab === t.id ? revealTab : undefined}
               className={route.tab === t.id ? 'active' : ''}
               aria-current={route.tab === t.id ? 'page' : undefined}
             >
@@ -187,6 +219,8 @@ export function Finance() {
       {route.tab === 'resumo' && <Overview data={data} />}
       {route.tab === 'contas' && <Bills data={data} />}
       {route.tab === 'lancamentos' && <Entries data={data} onlyUncategorized={route.detail === 'sem-categoria'} />}
+      {route.tab === 'relatorios' && <Reports data={data} />}
+      {route.tab === 'metas' && <Goals data={data} />}
       {route.tab === 'importar' && <ImportPage data={data} />}
       {route.tab === 'ajustes' && <FinSettingsPage data={data} />}
     </div>

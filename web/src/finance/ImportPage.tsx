@@ -45,6 +45,27 @@ function ResultNote({ result }: { result: ImportResult }) {
             não veio na fatura fechada, que é a que vale.
           </li>
         )}
+        {result.notesMatched > 0 && (
+          <li>
+            {plural(
+              result.notesMatched,
+              'anotação sua foi confirmada pelo banco: ficou o lançamento do arquivo no lugar dela',
+              'anotações suas foram confirmadas pelo banco: ficaram os lançamentos do arquivo no lugar delas',
+            )}
+            .
+          </li>
+        )}
+        {result.notesDropped > 0 && (
+          <li>
+            {plural(
+              result.notesDropped,
+              'anotação saiu porque não apareceu neste arquivo',
+              'anotações saíram porque não apareceram neste arquivo',
+            )}
+            , que cobre o período {result.notesDropped === 1 ? 'dela' : 'delas'}. Se a compra existiu e ainda não
+            foi lançada pelo banco, anote de novo.
+          </li>
+        )}
         {result.billsPaid > 0 && (
           <li>
             {plural(result.billsPaid, 'conta reconhecida como paga', 'contas reconhecidas como pagas')} (a tarefa na

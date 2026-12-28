@@ -162,6 +162,38 @@ const FINANCE_MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, key)
   )
   `,
+  // 1002: anotações feitas à mão (antes de o banco mostrar a compra) e metas com reserva.
+  `
+  ALTER TABLE fin_entries ADD COLUMN manual BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE fin_installments ADD COLUMN manual BOOLEAN NOT NULL DEFAULT FALSE;
+
+  CREATE TABLE fin_goals (
+    id           TEXT PRIMARY KEY,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind         TEXT NOT NULL CHECK (kind IN ('reserva', 'meta')),
+    name         TEXT NOT NULL,
+    target       INTEGER NOT NULL DEFAULT 0 CHECK (target >= 0),
+    months       INTEGER CHECK (months BETWEEN 1 AND 36),
+    target_month TEXT CHECK (target_month ~ ${MONTH}),
+    monthly      INTEGER NOT NULL DEFAULT 0 CHECK (monthly >= 0),
+    archived     BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX fin_goals_user ON fin_goals (user_id);
+  CREATE UNIQUE INDEX fin_goals_reserva ON fin_goals (user_id) WHERE kind = 'reserva';
+
+  CREATE TABLE fin_goal_moves (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    goal_id    TEXT NOT NULL REFERENCES fin_goals(id) ON DELETE CASCADE,
+    date       TEXT NOT NULL CHECK (date ~ ${DATE}),
+    amount     INTEGER NOT NULL CHECK (amount <> 0),
+    note       TEXT NOT NULL DEFAULT '',
+    opening    BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX fin_goal_moves_user ON fin_goal_moves (user_id, date)
+  `,
 ];
 
 /** Aplica as migrações do módulo financeiro. Roda depois das migrações da agenda. */

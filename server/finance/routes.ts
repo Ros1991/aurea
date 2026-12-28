@@ -20,8 +20,10 @@ import { checkAlerts, notifySalary } from './alerts';
 import { billFromStart, createBill, deleteBill, updateBill, updateBillMonth } from './bills';
 import { createCalc } from './calc';
 import { listEntries, updateEntry } from './entries';
+import { addGoalMove, createGoal, deleteGoal, deleteGoalMove, listGoalMoves, updateGoal } from './goals';
 import { MAX_FILE_BYTES, parseBankFile } from './import';
 import { applyImport, matchBills, matchInvoicePayments, previewImport, undoImport } from './importer';
+import { createNote, deleteNote } from './notes';
 import {
   createCategory,
   deleteRule,
@@ -94,6 +96,8 @@ export async function buildSummary(db: Db, userId: string, today: string, month?
       daysSinceImport: last ? Math.max(0, daysBetween(last.toISOString().slice(0, 10), today)) : null,
       hasData: data.entries.length > 0 || data.bills.length > 0,
     },
+    goals: calc.goalsView(),
+    outlook: calc.outlook(),
   };
 }
 
@@ -210,6 +214,71 @@ export function financeRoutes(db: Db) {
     const result = await updateEntry(db, c.var.user.id, c.req.param('id'), await readJson(c));
     await afterChange(db, c.var.user.id, settings, today);
     return c.json(result);
+  });
+
+  // Anotação feita à mão: um gasto (ou ganho) que o banco ainda não mostrou.
+  r.post('/notes', async (c) => {
+    const today = todayOf(c.var.user);
+    const settings = await ensureSetup(db, c.var.user.id, today);
+    const note = await createNote(db, c.var.user.id, settings, await readJson(c), today);
+    await afterChange(db, c.var.user.id, settings, today);
+    return c.json({ note }, 201);
+  });
+
+  // Só o que foi anotado à mão pode ser apagado por aqui.
+  r.delete('/entries/:id', async (c) => {
+    const today = todayOf(c.var.user);
+    const settings = await ensureSetup(db, c.var.user.id, today);
+    await deleteNote(db, c.var.user.id, c.req.param('id'));
+    await afterChange(db, c.var.user.id, settings, today);
+    return c.json({ ok: true });
+  });
+
+  // ---------- Relatório por categoria ----------
+
+  r.get('/report', async (c) => {
+    const today = todayOf(c.var.user);
+    const settings = await ensureSetup(db, c.var.user.id, today);
+    const { startMonth, until } = horizon(settings, today);
+    await ensureBillMonths(db, c.var.user.id, startMonth, until);
+    const data = await loadData(db, c.var.user.id);
+    if (!data) throw notFound('Configuração financeira não encontrada.');
+    const calc = createCalc(data, today);
+    const month = c.req.query('month');
+    const shown = isValidMonth(month) && month >= startMonth && month <= until ? month : calc.defaultMonth;
+    return c.json({ report: calc.report(shown) });
+  });
+
+  // ---------- Metas e reserva ----------
+
+  r.post('/goals', async (c) => {
+    const today = todayOf(c.var.user);
+    await ensureSetup(db, c.var.user.id, today);
+    return c.json({ goal: await createGoal(db, c.var.user.id, await readJson(c), today) }, 201);
+  });
+
+  r.patch('/goals/:id', async (c) => {
+    return c.json({ goal: await updateGoal(db, c.var.user.id, c.req.param('id'), await readJson(c)) });
+  });
+
+  r.delete('/goals/:id', async (c) => {
+    await deleteGoal(db, c.var.user.id, c.req.param('id'));
+    return c.json({ ok: true });
+  });
+
+  r.get('/goals/:id/moves', async (c) => {
+    return c.json({ moves: await listGoalMoves(db, c.var.user.id, c.req.param('id')) });
+  });
+
+  r.post('/goals/:id/moves', async (c) => {
+    const today = todayOf(c.var.user);
+    const move = await addGoalMove(db, c.var.user.id, c.req.param('id'), await readJson(c), today);
+    return c.json({ move }, 201);
+  });
+
+  r.delete('/goal-moves/:id', async (c) => {
+    await deleteGoalMove(db, c.var.user.id, c.req.param('id'));
+    return c.json({ ok: true });
   });
 
   r.get('/categories', async (c) => {

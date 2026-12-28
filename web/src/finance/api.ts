@@ -1,14 +1,18 @@
 import type {
   BillInput,
+  CategoryReport,
   FinBill,
   FinCategory,
   FinEntry,
   FinRule,
   FinSettings,
   FinSummary,
+  GoalInput,
+  GoalMove,
   ImportPreview,
   ImportRecord,
   ImportResult,
+  NoteInput,
 } from '../../../shared/finance';
 import { ApiError } from '../api';
 
@@ -83,6 +87,20 @@ export const fin = {
   },
   updateEntry: (id: string, body: { categoryId?: string | null; billId?: string | null }) =>
     request<{ alsoChanged: number }>('PATCH', `/entries/${id}`, body),
+  /** Anota à mão um gasto (ou ganho) que o banco ainda não mostrou. */
+  createNote: (body: NoteInput) => request<{ note: { id: string } }>('POST', '/notes', body),
+  deleteNote: (id: string) => request<{ ok: true }>('DELETE', `/entries/${id}`),
+
+  report: (month?: string) => request<{ report: CategoryReport }>('GET', `/report${month ? `?month=${month}` : ''}`),
+
+  createGoal: (body: GoalInput) => request<{ goal: { id: string } }>('POST', '/goals', body),
+  updateGoal: (id: string, body: Partial<GoalInput>) => request<{ goal: { id: string } }>('PATCH', `/goals/${id}`, body),
+  deleteGoal: (id: string) => request<{ ok: true }>('DELETE', `/goals/${id}`),
+  goalMoves: (id: string) => request<{ moves: GoalMove[] }>('GET', `/goals/${id}/moves`),
+  /** Valor positivo = guardou; negativo = retirou. */
+  addGoalMove: (id: string, body: { amount: number; date?: string; note?: string }) =>
+    request<{ move: GoalMove }>('POST', `/goals/${id}/moves`, body),
+  deleteGoalMove: (id: string) => request<{ ok: true }>('DELETE', `/goal-moves/${id}`),
 
   categories: () => request<{ categories: FinCategory[] }>('GET', '/categories'),
   createCategory: (body: { name: string; kind: FinCategory['kind'] }) =>

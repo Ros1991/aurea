@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   dayMonth,
   formatMoney,
   monthName,
+  plusDays,
+  type EntrySource,
   type FinCategory,
   type FinEntry,
 } from '../../../shared/finance';
@@ -11,9 +13,10 @@ import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { fin } from './api';
 import type { FinanceData } from './Finance';
-import { MonthNav } from './ui';
+import { MoneyInput, MonthNav } from './ui';
 
-// Lançamentos importados: os do mês escolhido ou só os que faltam classificar.
+// Lançamentos: os do mês escolhido ou só os que faltam classificar. Vêm dos arquivos do banco e
+// do que a pessoa anota à mão enquanto o arquivo não chega.
 // Escolher a categoria de um ensina os iguais; ligar a uma conta ensina a reconhecer o pagamento.
 
 const KIND_GROUPS: { kind: FinCategory['kind']; label: string }[] = [
@@ -70,6 +73,19 @@ function EntryModal({ entry, data, onClose, onSaved }: EntryModalProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fin.deleteNote(entry.id);
+      await onSaved();
+      onClose();
+    } catch (err) {
+      setError(messageOf(err));
+      setBusy(false);
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -97,14 +113,14 @@ function EntryModal({ entry, data, onClose, onSaved }: EntryModalProps) {
             <dd>{formatMoney(entry.amount, { sign: true })}</dd>
           </div>
           <div className="fin-line">
-            <dt>{entry.source === 'cartao' ? 'Compra no cartão em' : 'Dia no extrato'}</dt>
+            <dt>{entry.source === 'cartao' ? 'Compra no cartão em' : entry.manual ? 'Dia' : 'Dia no extrato'}</dt>
             <dd>
               {dayMonth(entry.postedOn ?? entry.date)}/{(entry.postedOn ?? entry.date).slice(0, 4)}
             </dd>
           </div>
           {entry.invoiceMonth && (
             <div className="fin-line">
-              <dt>Veio na fatura de</dt>
+              <dt>{entry.manual ? 'Deve vir na fatura de' : 'Veio na fatura de'}</dt>
               <dd>
                 {monthName(entry.invoiceMonth)} de {entry.invoiceMonth.slice(0, 4)}
               </dd>
@@ -119,6 +135,21 @@ function EntryModal({ entry, data, onClose, onSaved }: EntryModalProps) {
             </div>
           )}
         </dl>
+
+        {entry.manual && (
+          <div className="setting">
+            <div>
+              <strong>Anotado à mão</strong>
+              <p>
+                Quando o arquivo do banco chegar, o lançamento dele fica no lugar desta anotação.
+                {entry.parcel ? ' Apagar leva junto a compra parcelada inteira.' : ''}
+              </p>
+            </div>
+            <button type="button" className="btn small danger ghost" disabled={busy} onClick={() => void remove()}>
+              Apagar anotação
+            </button>
+          </div>
+        )}
 
         {entry.amount < 0 && !entry.installmentId ? (
           <>
@@ -159,6 +190,176 @@ function EntryModal({ entry, data, onClose, onSaved }: EntryModalProps) {
   );
 }
 
+// ---------- Anotar à mão ----------
+
+function NoteModal({ data, onClose, onSaved }: { data: FinanceData; onClose: () => void; onSaved: () => Promise<void> }) {
+  const today = data.summary.today;
+  const [income, setIncome] = useState(false);
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState<number | null>(null);
+  const [date, setDate] = useState(today);
+  const [source, setSource] = useState<EntrySource>('cartao');
+  const [parcels, setParcels] = useState('1');
+  const [categoryId, setCategoryId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const times = Number(parcels);
+  const onCard = !income && source === 'cartao';
+  const kind = income ? 'receita' : 'despesa';
+  const options = data.categories.filter((c) => c.kind === kind && !c.archived);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (amount === null || amount <= 0) {
+      setError('Informe o valor.');
+      return;
+    }
+    if (onCard && (!Number.isInteger(times) || times < 1 || times > 48)) {
+      setError('Em "parcelas", use um número inteiro de 1 a 48.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await fin.createNote({
+        description,
+        amount,
+        date,
+        kind: income ? 'receita' : 'gasto',
+        source: income ? 'conta' : source,
+        parcels: onCard && times > 1 ? times : undefined,
+        categoryId: categoryId || undefined,
+      });
+      await onSaved();
+      onClose();
+    } catch (err) {
+      setError(messageOf(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={income ? 'Anotar um ganho' : 'Anotar um gasto'} onClose={onClose}>
+      <form className="form" onSubmit={(e) => void submit(e)}>
+        {error && (
+          <p className="alert erro" role="alert">
+            {error}
+          </p>
+        )}
+        <p className="card-text">
+          Para o que o banco ainda não mostrou. Entra nas contas na hora; quando você importar o extrato ou a fatura,
+          o lançamento do banco fica no lugar da anotação.
+        </p>
+        <div className="segmented" role="group" aria-label="O que anotar">
+          <button
+            type="button"
+            aria-pressed={!income}
+            onClick={() => {
+              setIncome(false);
+              setCategoryId('');
+            }}
+          >
+            Gasto
+          </button>
+          <button
+            type="button"
+            aria-pressed={income}
+            onClick={() => {
+              setIncome(true);
+              setCategoryId('');
+            }}
+          >
+            Ganho
+          </button>
+        </div>
+        <label className="field">
+          <span>O que foi</span>
+          <input
+            className="input"
+            value={description}
+            maxLength={120}
+            placeholder={income ? 'Reembolso, venda…' : 'Mercado, farmácia, tênis…'}
+            onChange={(e) => setDescription(e.target.value)}
+            required
+          />
+        </label>
+        <div className="field-row">
+          <label className="field">
+            <span>{onCard && times > 1 ? 'Valor total da compra' : 'Valor'}</span>
+            <MoneyInput value={amount} onChange={setAmount} />
+          </label>
+          <label className="field">
+            <span>Dia</span>
+            <input
+              className="input"
+              type="date"
+              value={date}
+              min={plusDays(today, -62)}
+              max={today}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+          </label>
+        </div>
+        {!income && (
+          <div className="field">
+            <span>Como você pagou</span>
+            <div className="segmented" role="group" aria-label="Como foi pago">
+              <button type="button" aria-pressed={source === 'cartao'} onClick={() => setSource('cartao')}>
+                Cartão de crédito
+              </button>
+              <button type="button" aria-pressed={source === 'conta'} onClick={() => setSource('conta')}>
+                Pix ou débito
+              </button>
+            </div>
+          </div>
+        )}
+        {onCard && (
+          <label className="field">
+            <span>Parcelas</span>
+            <input
+              className="input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={48}
+              value={parcels}
+              onChange={(e) => setParcels(e.target.value)}
+            />
+            {amount !== null && Number.isInteger(times) && times > 1 && (
+              <p className="card-text">
+                {times} parcelas de {formatMoney(Math.floor(amount / times))}: uma sai do livre a cada mês, a partir
+                deste.
+              </p>
+            )}
+          </label>
+        )}
+        <label className="field">
+          <span>Categoria (opcional)</span>
+          <select className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <option value="">Escolher depois</option>
+            {options.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="form-actions">
+          <span className="spacer" />
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn primary" disabled={busy}>
+            Anotar
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 interface EntriesProps {
   data: FinanceData;
   onlyUncategorized: boolean;
@@ -167,7 +368,7 @@ interface EntriesProps {
 }
 
 export function Entries({ data, onlyUncategorized, withBefore = false }: EntriesProps) {
-  const { month, categories, summary, reload } = data;
+  const { month, categories, summary, reload, rev } = data;
   const startDate = summary.settings.startDate;
   const [entries, setEntries] = useState<FinEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -175,6 +376,7 @@ export function Entries({ data, onlyUncategorized, withBefore = false }: Entries
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [editing, setEditing] = useState<FinEntry | null>(null);
+  const [noting, setNoting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -187,7 +389,8 @@ export function Entries({ data, onlyUncategorized, withBefore = false }: Entries
     } finally {
       setLoading(false);
     }
-  }, [month, onlyUncategorized, withBefore]);
+    // `rev` muda quando a Áurea anota algo pela conversa: a lista busca de novo.
+  }, [month, onlyUncategorized, withBefore, rev]);
 
   useEffect(() => {
     void load();
@@ -255,6 +458,11 @@ export function Entries({ data, onlyUncategorized, withBefore = false }: Entries
         {!onlyUncategorized && (
           <MonthNav month={month} min={data.minMonth} max={data.maxMonth} onChange={data.setMonth} />
         )}
+        {summary.settings.setupDone && (
+          <button type="button" className="btn small fin-filter-end" onClick={() => setNoting(true)}>
+            <Icon name="mais" size={18} /> Anotar um gasto
+          </button>
+        )}
       </div>
 
       {error && (
@@ -275,7 +483,7 @@ export function Entries({ data, onlyUncategorized, withBefore = false }: Entries
           <p className="card-text">
             {onlyUncategorized
               ? 'Tudo classificado. Nenhum lançamento sem categoria.'
-              : `Nenhum lançamento em ${monthName(month)}. Envie a fatura e o extrato na aba Importar.`}
+              : `Nenhum lançamento em ${monthName(month)}. Envie a fatura e o extrato na aba Importar, ou anote um gasto à mão.`}
           </p>
         ) : (
           <>
@@ -295,6 +503,7 @@ export function Entries({ data, onlyUncategorized, withBefore = false }: Entries
                     <li key={entry.id}>
                       <span className="fin-row-main">
                         {entry.description}
+                        {entry.manual && <span className="tag">anotado</span>}
                         <small>
                           {entry.source === 'cartao' ? 'cartão' : 'conta'}
                           {entry.date < startDate ? ' · antes do início' : ''}
@@ -330,6 +539,7 @@ export function Entries({ data, onlyUncategorized, withBefore = false }: Entries
       </section>
 
       {editing && <EntryModal entry={editing} data={data} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {noting && <NoteModal data={data} onClose={() => setNoting(false)} onSaved={refresh} />}
     </>
   );
 }

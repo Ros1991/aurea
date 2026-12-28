@@ -69,6 +69,7 @@ const ACTION_LABEL: Record<ChatActionKind, [string, string]> = {
   projeto: ['projeto criado', 'projetos criados'],
   lembranca: ['lembrança guardada', 'lembranças guardadas'],
   esquecida: ['lembrança esquecida', 'lembranças esquecidas'],
+  financas: ['ajuste nas finanças', 'ajustes nas finanças'],
 };
 
 const ACTION_ORDER = Object.keys(ACTION_LABEL) as ChatActionKind[];

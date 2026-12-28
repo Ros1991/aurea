@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
-import type { ChatAction, ChatEvent, ChatMessage, ChatOffReason } from '../../shared/types';
+import type { ChatAction, ChatChanged, ChatEvent, ChatMessage, ChatOffReason } from '../../shared/types';
 import type { UserRow } from '../auth';
 import { config, type Effort } from '../config';
 import type { Db } from '../db';
+import { financeChat } from '../finance/aura';
 import { buildContext, PERSONA } from './prompt';
 import { runTool, TOOL_LABEL, TOOLS } from './tools';
 
@@ -189,7 +190,7 @@ export async function runTurn(aura: Aura, db: Db, user: UserRow, text: string, e
   const userMessage = await insertMessage(db, user.id, 'user', text, []);
 
   const actions: ChatAction[] = [];
-  const changed = { tasks: false, projects: false, memories: false };
+  const changed: ChatChanged = { tasks: false, projects: false, memories: false };
   const usage: Usage = { model: aura.model, input: 0, output: 0 };
   let reply = '';
   let calls = 0;
@@ -201,6 +202,8 @@ export async function runTurn(aura: Aura, db: Db, user: UserRow, text: string, e
 
   try {
     const context = await buildContext(db, user, now);
+    // Finanças: para quem usa o módulo, a Áurea ganha as ferramentas dele. Os números só chegam por elas.
+    const fin = await financeChat(db, user, now);
     const messages: MessageParam[] = [...history];
     const last = messages[messages.length - 1];
     // Uma mensagem dela que tenha ficado sem resposta se junta com a nova, para os turnos alternarem.
@@ -217,9 +220,10 @@ export async function runTurn(aura: Aura, db: Db, user: UserRow, text: string, e
         output_config: { effort: aura.effort },
         system: [
           { type: 'text', text: PERSONA, cache_control: { type: 'ephemeral' } },
-          { type: 'text', text: context },
+          ...(fin?.guide ? [{ type: 'text' as const, text: fin.guide, cache_control: { type: 'ephemeral' as const } }] : []),
+          { type: 'text', text: fin ? `${context}\n\n${fin.context}` : context },
         ],
-        tools: TOOLS,
+        tools: fin?.tools.length ? [...TOOLS, ...fin.tools] : TOOLS,
         messages,
         // Se um filtro de segurança recusar por engano, a API tenta de novo num modelo substituto.
         betas: ['server-side-fallback-2026-07-01'],
@@ -273,12 +277,16 @@ export async function runTurn(aura: Aura, db: Db, user: UserRow, text: string, e
       messages.push({ role: 'assistant', content: message.content });
       const results: ToolResultParam[] = [];
       for (const use of toolUses) {
-        emit({ t: 'acao', rotulo: TOOL_LABEL[use.name] ?? 'Trabalhando' });
-        const outcome = await runTool({ db, userId: user.id }, use.name, use.input);
+        emit({ t: 'acao', rotulo: TOOL_LABEL[use.name] ?? fin?.labels[use.name] ?? 'Trabalhando' });
+        const outcome: { content: string; isError: boolean; actions: ChatAction[]; changed: ChatChanged } =
+          fin?.handles(use.name)
+            ? await fin.run(use.name, use.input)
+            : await runTool({ db, userId: user.id }, use.name, use.input);
         actions.push(...outcome.actions);
         changed.tasks ||= outcome.changed.tasks;
         changed.projects ||= outcome.changed.projects;
         changed.memories ||= outcome.changed.memories;
+        if (outcome.changed.finance) changed.finance = true;
         // A agenda aberta ao lado da conversa se atualiza a cada mudança, sem esperar o fim da resposta.
         if (outcome.actions.length > 0) emit({ t: 'mudou', actions: outcome.actions, changed: outcome.changed });
         results.push({
@@ -293,7 +301,11 @@ export async function runTurn(aura: Aura, db: Db, user: UserRow, text: string, e
 
     const content =
       reply.trim() ||
-      (actions.length ? 'Pronto, já atualizei sua agenda.' : 'Fiquei sem palavras agora. Pode me dizer de novo?');
+      (actions.length
+        ? actions.every((a) => a.kind === 'financas')
+          ? 'Pronto, já atualizei as suas finanças.'
+          : 'Pronto, já atualizei sua agenda.'
+        : 'Fiquei sem palavras agora. Pode me dizer de novo?');
     if (!reply.trim()) emit({ t: 'recomecar', texto: content });
     await finish(content);
     console.log(

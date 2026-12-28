@@ -19,6 +19,7 @@ import {
 import type { Db } from '../db';
 import { bad, conflict, notFound } from '../http';
 import type { CalcBillMonth, CalcEntry, CalcInstallment, CalcInvoice, FinanceData } from './calc';
+import { loadGoals } from './goals';
 import { normalize } from './import/text';
 
 // Leitura e gravação dos dados do módulo financeiro. Toda consulta filtra por user_id:
@@ -540,17 +541,18 @@ interface EntryRow {
   parcel: number | null;
   bill_month_id: string | null;
   invoice_paid: Month | null;
+  manual: boolean;
 }
 
 /** Carrega os dados financeiros da pessoa. Nulo se ela ainda não abriu o módulo. */
 export async function loadData(db: Db, userId: string): Promise<FinanceData | null> {
   const settings = await getSettings(db, userId);
   if (!settings) return null;
-  const [categories, entries, installments, bills, billMonths, invoices, salaries, imports] = await Promise.all([
+  const [categories, entries, installments, bills, billMonths, invoices, salaries, imports, saved] = await Promise.all([
     listCategories(db, userId),
     db.query<EntryRow>(
       `SELECT id, source, date, posted_on, invoice_month, match_key, amount, category_id, installment_id,
-              parcel, bill_month_id, invoice_paid
+              parcel, bill_month_id, invoice_paid, manual
          FROM fin_entries WHERE user_id = $1`,
       [userId],
     ),
@@ -561,8 +563,9 @@ export async function loadData(db: Db, userId: string): Promise<FinanceData | nu
       parcels: number;
       parcel_amount: number;
       first_invoice: Month;
+      category_id: string | null;
     }>(
-      `SELECT id, description, purchase_date, parcels, parcel_amount, first_invoice
+      `SELECT id, description, purchase_date, parcels, parcel_amount, first_invoice, category_id
          FROM fin_installments WHERE user_id = $1`,
       [userId],
     ),
@@ -602,6 +605,7 @@ export async function loadData(db: Db, userId: string): Promise<FinanceData | nu
       `SELECT max(known_until) AS known_until FROM fin_imports WHERE user_id = $1 AND kind = 'fatura'`,
       [userId],
     ),
+    loadGoals(db, userId),
   ]);
 
   return {
@@ -621,6 +625,7 @@ export async function loadData(db: Db, userId: string): Promise<FinanceData | nu
         parcel: r.parcel,
         billMonthId: r.bill_month_id,
         invoicePaid: r.invoice_paid,
+        manual: r.manual,
       }),
     ),
     installments: installments.map(
@@ -631,6 +636,7 @@ export async function loadData(db: Db, userId: string): Promise<FinanceData | nu
         parcels: r.parcels,
         parcelAmount: r.parcel_amount,
         firstInvoice: r.first_invoice,
+        categoryId: r.category_id,
       }),
     ),
     bills,
@@ -658,5 +664,7 @@ export async function loadData(db: Db, userId: string): Promise<FinanceData | nu
     ),
     salaries: new Map(salaries.map((r) => [r.month, r.forecast])),
     cardKnownUntil: imports[0]?.known_until ?? null,
+    goals: saved.goals,
+    goalMoves: saved.moves,
   };
 }

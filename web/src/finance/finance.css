@@ -45,7 +45,7 @@
   align-items: center;
   gap: 6px;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 11px;
   border-radius: 99px;
   font-weight: 600;
   color: var(--muted);
@@ -89,6 +89,10 @@
 
 .fin-filter .segmented button {
   padding: 0 10px;
+}
+
+.fin-filter-end {
+  margin-left: auto;
 }
 
 .fin-month {
@@ -655,6 +659,180 @@
 .fin-table th:first-child {
   padding-left: 0;
   text-align: left;
+}
+
+/* Barras deitadas: uma por linha, todas na mesma cor. O nome e o valor ficam escritos na linha. */
+.fin-bars {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fin-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name value'
+    'track track'
+    'detail detail';
+  align-items: baseline;
+  gap: 5px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.fin-bars-name {
+  grid-area: name;
+  overflow-wrap: anywhere;
+}
+
+.fin-bars-value {
+  grid-area: value;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fin-bars-value small {
+  display: inline-block;
+  min-width: 42px;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--muted);
+  text-align: right;
+}
+
+.fin-bars-track {
+  grid-area: track;
+  position: relative;
+  height: 10px;
+}
+
+/* A ponta do valor é arredondada; o lado do zero fica reto. */
+.fin-bars-fill {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--fin-pos);
+}
+
+.fin-bars-mark {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  background: var(--ink);
+  /* Um contorno da cor do cartão separa o traço da barra quando os dois se cruzam. */
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+.fin-bars-detail {
+  grid-area: detail;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.fin-key.mark {
+  width: 2px;
+  height: 14px;
+  margin-left: 12px;
+  border-radius: 0;
+  background: var(--ink);
+}
+
+/* Tabela larga (os próximos meses): rola de lado no celular em vez de apertar os números. */
+.fin-scroll {
+  overflow-x: auto;
+}
+
+.fin-grid-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-grid-table th,
+.fin-grid-table td {
+  padding: 7px 0 7px 14px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.fin-grid-table thead th {
+  border-top: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fin-grid-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.fin-grid-table td.strong {
+  font-weight: 700;
+}
+
+.fin-grid-table td.neg {
+  color: var(--danger);
+}
+
+@media (max-width: 520px) {
+  .fin-grid-table {
+    font-size: 14px;
+  }
+
+  .fin-grid-table th,
+  .fin-grid-table td {
+    padding-left: 8px;
+  }
+}
+
+/* ---------- Metas e reserva ---------- */
+
+.fin-goals {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.fin-goals:empty {
+  display: none;
+}
+
+.fin-goal.archived {
+  background: var(--surface-2);
+}
+
+.fin-goal .fin-actions {
+  padding-top: 4px;
+}
+
+.fin-note.warn {
+  background: var(--fin-warn-soft);
+}
+
+.fin-meter.done span {
+  background: var(--ok);
+}
+
+.fin-meter.done {
+  background: var(--ok-soft);
+}
+
+@media (min-width: 900px) {
+  .fin-goals {
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
 }
 
 /* Medidor: a cor acompanha a gravidade, e a trilha é um tom claro da mesma cor. */

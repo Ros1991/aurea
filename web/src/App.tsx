@@ -110,6 +110,8 @@ function Main() {
     (changed: ChatChanged, actions: ChatAction[]) => {
       if (changed.projects) reloadProjects();
       if (changed.tasks) tellAgenda(actions);
+      // A tela de Finanças, se estiver aberta, busca os números de novo.
+      if (changed.finance) window.dispatchEvent(new Event('aurea:financas'));
     },
     [reloadProjects, tellAgenda],
   );

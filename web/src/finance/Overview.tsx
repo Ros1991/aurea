@@ -144,7 +144,9 @@ function FreeCard({ data }: { data: FinanceData }) {
           ? `Já gasto no dia a dia: ${formatMoney(m.spot)} de ${formatMoney(m.budget)}${used !== null ? ` (${used}%)` : ''}.`
           : m.income === 0
             ? 'Escreva a previsão do salário na aba Contas para o livre aparecer.'
-            : 'As contas e as parcelas do mês já passam do ganho previsto.'}
+            : m.saving > 0
+              ? 'As contas, as parcelas e o que você decidiu guardar já passam do ganho previsto.'
+              : 'As contas e as parcelas do mês já passam do ganho previsto.'}
       </p>
 
       <dl className="fin-lines">
@@ -164,6 +166,13 @@ function FreeCard({ data }: { data: FinanceData }) {
         {m.otherIncome !== 0 && <Line label="Outras entradas" value={m.otherIncome} />}
         <Line label="Contas do mês" value={-m.billsTotal} />
         <Line label="Parcelas que contam no mês" value={-m.parcels} />
+        {m.saving !== 0 && (
+          <Line
+            label={m.saving > 0 ? 'Guardar para metas e reserva' : 'Retirado de metas e reserva'}
+            hint={<a href="#/financas/metas">ver metas</a>}
+            value={-m.saving}
+          />
+        )}
         <Line label="Para o dia a dia" value={m.budget} strong sign={false} />
         <Line label="Já gasto à vista" value={-m.spot} />
         <Line label="Livre" value={m.free} strong sign={false} />
@@ -185,6 +194,14 @@ function ResultCard({ data }: { data: FinanceData }) {
   } else if (delta > 0) {
     bridge = `O livre (${formatMoney(m.free)}) é maior que o resultado porque houve compra parcelada: a dívida parcelada subiu ${formatMoney(delta)} (de ${formatMoney(m.debtStart)} para ${formatMoney(m.debtEnd)}), e isso sai do livre dos próximos meses.`;
   }
+
+  // Guardar não é gasto: não muda o resultado, mas sai do livre.
+  const savingNote =
+    m.saving > 0
+      ? `${formatMoney(m.saving)} ${m.state === 'passado' ? 'foram guardados' : 'estão separados'} para metas e reserva: não entram como gasto, mas saem do livre.`
+      : m.saving < 0
+        ? `${formatMoney(-m.saving)} foram retirados de metas ou da reserva e entraram no livre, sem contar como ganho.`
+        : null;
 
   const columns: Column[] = series.map((p) => ({
     key: p.month,
@@ -218,6 +235,7 @@ function ResultCard({ data }: { data: FinanceData }) {
         <Line label="Resultado" value={m.result} strong />
       </dl>
       {bridge && <p className="fin-note">{bridge}</p>}
+      {savingNote && <p className="fin-note">{savingNote}</p>}
 
       <h3>Ganho menos gasto, mês a mês</h3>
       {columns.length >= 2 ? (
@@ -453,7 +471,12 @@ function DebtCard({ data }: { data: FinanceData }) {
       {hasSchedule && (
         <>
           <h3>Parcelas em cada mês</h3>
-          <ColumnChart columns={columns} label="Total de parcelas que contam em cada um dos próximos meses" height={190} />
+          <ColumnChart
+            columns={columns}
+            label="Total de parcelas que contam em cada um dos próximos meses"
+            height={190}
+            plain
+          />
           <details className="fin-table">
             <summary>Ver em tabela</summary>
             <table>

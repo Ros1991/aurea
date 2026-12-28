@@ -84,7 +84,8 @@ export type ChatActionKind =
   | 'apagada'
   | 'projeto'
   | 'lembranca'
-  | 'esquecida';
+  | 'esquecida'
+  | 'financas';
 
 export interface ChatAction {
   kind: ChatActionKind;
@@ -99,6 +100,8 @@ export interface ChatChanged {
   tasks: boolean;
   projects: boolean;
   memories: boolean;
+  /** A Áurea mexeu nas finanças (anotou um gasto, mudou uma conta ou uma meta). */
+  finance?: boolean;
 }
 
 export interface ChatMessage {

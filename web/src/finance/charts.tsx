@@ -86,10 +86,12 @@ interface ColumnChartProps {
   /** O que o gráfico mostra, para quem usa leitor de tela. */
   label: string;
   height?: number;
+  /** Os valores são totais (gasto, parcelas), não sobra ou falta: o rótulo sai sem o sinal de mais. */
+  plain?: boolean;
 }
 
 /** Colunas a partir do zero: para cima quando sobra, para baixo quando falta. */
-export function ColumnChart({ columns, label, height = 220 }: ColumnChartProps) {
+export function ColumnChart({ columns, label, height = 220, plain = false }: ColumnChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
 
@@ -177,7 +179,7 @@ export function ColumnChart({ columns, label, height = 220 }: ColumnChartProps) 
               textAnchor="end"
               className="fin-value"
             >
-              {formatMoney(columns[last].value, { sign: true })}
+              {formatMoney(columns[last].value, { sign: !plain })}
             </text>
           )}
         </svg>
@@ -332,6 +334,75 @@ export function BalanceChart({ points, events, lowest, height = 230 }: BalanceCh
       {shown && active !== null && (
         <Tip x={x(active)} width={width} title={`${dayMonth(shown.date)}/${shown.date.slice(0, 4)}`} rows={rows} />
       )}
+    </div>
+  );
+}
+
+// ---------- Barras deitadas (gasto por categoria) ----------
+
+export interface BarRow {
+  key: string;
+  name: string;
+  value: number;
+  /** Texto ao lado do valor ("32%"). */
+  share?: string;
+  /** Linha pequena embaixo do nome. */
+  detail?: string;
+  /** Valor de comparação, marcado com um traço sobre a barra (a média dos meses anteriores). */
+  reference?: number | null;
+}
+
+/**
+ * Lista ordenada, uma barra por linha, todas na mesma cor: o comprimento é o valor. O nome e o
+ * valor ficam escritos em cada linha, então a lista já é a própria tabela.
+ */
+export function BarList({ rows, referenceLabel }: { rows: BarRow[]; referenceLabel?: string }) {
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.value, r.reference ?? 0)));
+  const width = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
+  return (
+    <ul className="fin-bars">
+      {rows.map((r) => (
+        <li key={r.key}>
+          <span className="fin-bars-name">{r.name}</span>
+          <span className="fin-bars-value">
+            {formatMoney(r.value)}
+            {r.share && <small>{r.share}</small>}
+          </span>
+          <span className="fin-bars-track" aria-hidden="true">
+            {r.value > 0 && <span className="fin-bars-fill" style={{ width: width(r.value) }} />}
+            {r.reference != null && r.reference > 0 && (
+              <span className="fin-bars-mark" style={{ left: width(r.reference) }} />
+            )}
+          </span>
+          {(r.detail || (r.reference != null && referenceLabel)) && (
+            <small className="fin-bars-detail">
+              {r.reference != null && referenceLabel ? `${referenceLabel} ${formatMoney(r.reference)}` : ''}
+              {r.reference != null && referenceLabel && r.detail ? ' · ' : ''}
+              {r.detail}
+            </small>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ---------- Progresso (quanto de uma meta já foi guardado) ----------
+
+/** Quanto já foi alcançado de um alvo. Sempre com o texto ao lado. */
+export function Progress({ value, target, label }: { value: number; target: number; label: string }) {
+  const percent = target > 0 ? Math.max(0, Math.min(100, Math.floor((value / target) * 100))) : 0;
+  return (
+    <div
+      className={percent >= 100 ? 'fin-meter done' : 'fin-meter'}
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`${percent}%`}
+    >
+      <span style={{ width: `${percent}%` }} />
     </div>
   );
 }

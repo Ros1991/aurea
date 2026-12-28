@@ -17,6 +17,7 @@ import { parcelDate } from './calc';
 import type { ParsedFile, ParsedInvoice, ParsedStatement } from './import';
 import { guessInvoiceMonth } from './import/invoice-bb';
 import { accountKey, normalize, sum } from './import/text';
+import { dropCoveredNotes, keepForNextInvoice, reconcileNotes, type FreshEntry } from './notes';
 import { categorize, listBills, listCategories, loadCategorizer } from './store';
 
 // Transforma um arquivo já lido em lançamentos guardados, sem duplicar o que já existe.
@@ -172,12 +173,15 @@ interface PlanRow {
 /** Parcelas da mesma compra podem variar alguns centavos (o arredondamento fica na primeira). */
 const PARCEL_TOLERANCE = 10;
 
-/** Compras parceladas já conhecidas e quais parcelas de cada uma já foram importadas. */
+/**
+ * Compras parceladas já conhecidas e quais parcelas de cada uma já foram importadas. As anotadas à
+ * mão ficam de fora: a compra que o banco traz nasce como nova e depois toma o lugar da anotação.
+ */
 async function loadPlans(db: Db, userId: string) {
   const [plans, taken] = await Promise.all([
     db.query<PlanRow>(
       `SELECT id, match_key, purchase_date, parcels, parcel_amount, category_id
-         FROM fin_installments WHERE user_id = $1 ORDER BY created_at, id`,
+         FROM fin_installments WHERE user_id = $1 AND manual = FALSE ORDER BY created_at, id`,
       [userId],
     ),
     db.query<{ installment_id: string; parcel: number }>(
@@ -247,6 +251,8 @@ export async function applyImport(
   let duplicates = 0;
   let uncategorized = 0;
   const addedCategories: (string | null)[] = [];
+  /** O que chegou agora, para conferir com as anotações feitas à mão. */
+  const fresh: FreshEntry[] = [];
 
   for (const row of rows) {
     if (known.has(row.dedupKey)) {
@@ -286,6 +292,7 @@ export async function applyImport(
 
     let installmentId: string | null = null;
     let planCategory: string | null = null;
+    let newPlan: FreshEntry['newPlan'] = null;
     if (row.parcel && invoiceMonth) {
       const { n, of, purchaseDate } = row.parcel;
       const value = -row.amount;
@@ -325,6 +332,7 @@ export async function applyImport(
           ],
         );
         plans.push(plan);
+        newPlan = { id: plan.id, purchaseDate, parcels: of, parcelAmount: value };
       }
       if (plan) {
         installmentId = plan.id;
@@ -336,13 +344,14 @@ export async function applyImport(
     }
 
     const categoryId = planCategory ?? categorize(ctx, row.matchKey, row.source, row.section);
+    const entryId = randomUUID();
     await db.query(
       `INSERT INTO fin_entries (id, user_id, source, date, posted_on, invoice_month, description, match_key,
                                 amount, category_id, installment_id, parcel, bank_section, dedup_key, import_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        ON CONFLICT (user_id, dedup_key) DO NOTHING`,
       [
-        randomUUID(),
+        entryId,
         userId,
         row.source,
         row.date,
@@ -362,6 +371,23 @@ export async function applyImport(
     added++;
     addedCategories.push(categoryId);
     if (!categoryId) uncategorized++;
+    fresh.push({
+      id: entryId,
+      source: row.source,
+      date: row.parcel ? row.parcel.purchaseDate : row.date,
+      amount: row.amount,
+      categoryId,
+      newPlan,
+      isParcel: Boolean(row.parcel),
+    });
+  }
+
+  // O que a pessoa tinha anotado à mão e o arquivo confirmou: fica o lançamento do banco.
+  const notesMatched = await reconcileNotes(db, userId, parsed.kind === 'fatura' ? 'cartao' : 'conta', fresh);
+  let notesDropped = 0;
+  if (parsed.kind === 'extrato') {
+    const days = rows.map((r) => r.postedOn as string).sort();
+    if (days.length) notesDropped = await dropCoveredNotes(db, userId, days[0], days[days.length - 1]);
   }
 
   // A fatura fechada é a palavra final do banco sobre aquele mês. O que tinha vindo da fatura
@@ -370,16 +396,27 @@ export async function applyImport(
   let replaced = 0;
   if (parsed.kind === 'fatura' && parsed.closed && parsed.totalsMatch === true && invoiceMonth) {
     const inFile = new Set(rows.map((r) => r.dedupKey));
-    const current = await db.query<{ id: string; dedup_key: string }>(
-      `SELECT id, dedup_key FROM fin_entries WHERE user_id = $1 AND source = 'cartao' AND invoice_month = $2`,
+    const current = await db.query<{
+      id: string;
+      dedup_key: string;
+      manual: boolean;
+      date: string;
+      installment_id: string | null;
+      parcel: number | null;
+    }>(
+      `SELECT id, dedup_key, manual, date, installment_id, parcel FROM fin_entries
+        WHERE user_id = $1 AND source = 'cartao' AND invoice_month = $2`,
       [userId, invoiceMonth],
     );
     for (const entry of current) {
       if (inFile.has(entry.dedup_key)) continue;
+      // Anotação de compra feita em cima do fechamento pode ter ficado para a fatura seguinte.
+      if (entry.manual && (await keepForNextInvoice(db, userId, entry, invoiceMonth, settings.closingDay))) continue;
       await db.query('DELETE FROM fin_entries WHERE id = $1 AND user_id = $2', [entry.id, userId]);
-      replaced++;
+      if (entry.manual) notesDropped++;
+      else replaced++;
     }
-    if (replaced) await dropEmptyPlans(db, userId);
+    if (replaced || notesDropped) await dropEmptyPlans(db, userId);
   }
 
   await db.query('UPDATE fin_imports SET added = $2, duplicates = $3 WHERE id = $1', [importId, added, duplicates]);
@@ -397,10 +434,12 @@ export async function applyImport(
     salaryFound: salaryId ? addedCategories.filter((id) => id === salaryId).length : 0,
     invoiceMonth,
     closingBalance: parsed.kind === 'extrato' ? parsed.closingBalance : null,
+    notesMatched,
+    notesDropped,
   };
 }
 
-/** Toda compra parcelada nasce de um lançamento importado; sem nenhum, ela deixa de existir. */
+/** Toda compra parcelada nasce de um lançamento (importado ou anotado); sem nenhum, ela deixa de existir. */
 async function dropEmptyPlans(db: Db, userId: string): Promise<void> {
   await db.query(
     `DELETE FROM fin_installments i

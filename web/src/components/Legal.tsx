@@ -53,10 +53,12 @@ export function Legal({ kind }: { kind: 'privacidade' | 'termos' }) {
             </li>
             <li>
               <strong>Finanças (só se você usar):</strong> o saldo e o salário que você informa, as contas que
-              cadastra e os lançamentos dos extratos e das faturas que você envia. Servem só para montar os seus
-              números e ficam guardados no banco de dados da Áurea; não são enviados à Anthropic. As contas a pagar
-              viram tarefas na sua agenda, com nome e valor, e como tarefas seguem o que está dito abaixo sobre a
-              conversa.
+              cadastra, os lançamentos dos extratos e das faturas que você envia, os gastos que anota à mão e as
+              metas e a reserva que cria. Servem só para montar os seus números e ficam guardados no banco de dados
+              da Áurea. Eles só vão para a Anthropic quando você fala de dinheiro na conversa com a Áurea: aí ela
+              consulta os números de que precisa para responder, ou anota o que você pediu, como está dito abaixo.
+              Fora disso, nenhum número das finanças é enviado. As contas a pagar viram tarefas na sua agenda, com
+              nome e valor, e como tarefas seguem o que está dito abaixo sobre a conversa.
             </li>
             <li>
               <strong>Notificações:</strong> o identificador que o seu navegador gera para este aparelho receber
@@ -87,8 +89,9 @@ export function Legal({ kind }: { kind: 'privacidade' | 'termos' }) {
               <strong>Anthropic:</strong> fornece a inteligência artificial (Claude) por trás da Áurea. Quando você
               conversa com ela, a sua mensagem, as mensagens recentes da conversa, o seu primeiro nome, as
               lembranças guardadas e as tarefas e os projetos necessários para responder são enviados à Anthropic
-              para gerar a resposta. O seu e-mail não é enviado. Se você não usar a conversa, nada disso é
-              enviado.
+              para gerar a resposta. Se você usa Finanças e a conversa for sobre dinheiro, vão também os números
+              que ela consultar para responder (por exemplo, quanto está livre no mês, as contas e os lançamentos
+              pedidos). O seu e-mail não é enviado. Se você não usar a conversa, nada disso é enviado.
             </li>
             <li>
               <strong>Voz (só se você usar):</strong> o microfone da conversa transforma a sua fala em texto com o
